@@ -1,7 +1,7 @@
 // حالة الجلسة: رمز الجلسة وآخر نسخة من البيانات تُحفظان في الجهاز ليفتح التطبيق فوراً ويعمل دون اتصال
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { api } from './api'
-import { itemKey } from './format'
+import { annKey, itemKey } from './format'
 import type { ApiResult, PortalData } from './types'
 
 const TOKEN = 'portal.token'
@@ -39,7 +39,8 @@ export interface Session {
   /** وقت آخر تحديث ناجح */
   syncedAt: string | null
   loading: boolean
-  offline: boolean
+  /** تعذّر التحديث: لا اتصال بالإنترنت، أو الخدمة غير متاحة مؤقتاً (تُعرض آخر نسخة محفوظة في الحالتين) */
+  offline: false | 'network' | 'server'
   notice: string | null
   seen: Set<string>
   signIn: (login: string, code: string) => Promise<ApiResult>
@@ -54,7 +55,7 @@ export function useSession(): Session {
   const [data, setData] = useState<PortalData | null>(() => (read(TOKEN) ? readJson<PortalData>(CACHE) : null))
   const [syncedAt, setSyncedAt] = useState<string | null>(() => read(CACHE_AT))
   const [loading, setLoading] = useState(false)
-  const [offline, setOffline] = useState(false)
+  const [offline, setOffline] = useState<false | 'network' | 'server'>(false)
   const [notice, setNotice] = useState<string | null>(null)
   const [seen, setSeen] = useState<Set<string>>(() => new Set(readJson<string[]>(SEEN) ?? []))
   const busy = useRef(false)
@@ -81,8 +82,8 @@ export function useSession(): Session {
         lastSync.current = Date.now()
         store(t, r.data)
         setOffline(false)
-      } else if (r.code === 'network') {
-        setOffline(true)
+      } else if (r.code === 'network' || r.code === 'server') {
+        setOffline(r.code)
       } else {
         // انتهت الجلسة أو أُغلقت البوابة: يعود الطالب لصفحة الدخول مع توضيح
         store(null, null)
@@ -113,7 +114,7 @@ export function useSession(): Session {
       if (r.ok) {
         // أول دخول على هذا الجهاز: ما نُشر سابقاً لا يُعد «جديداً»
         if (!read(SEEN)) {
-          const keys = r.data.records.flatMap((rec) => rec.items.map((it) => itemKey(rec, it)))
+          const keys = [...r.data.records.flatMap((rec) => rec.items.map((it) => itemKey(rec, it))), ...r.data.announcements.map(annKey)]
           write(SEEN, JSON.stringify(keys))
           setSeen(new Set(keys))
         }

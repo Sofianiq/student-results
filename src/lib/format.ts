@@ -24,13 +24,16 @@ export function timeAgo(iso: string, now = Date.now()): string {
   const s = Math.max(0, Math.round((now - new Date(iso).getTime()) / 1000))
   if (s < 90) return 'قبل قليل'
   const m = Math.round(s / 60)
-  if (m < 60) return `منذ ${m} دقيقة`
+  if (m < 60) return m === 2 ? 'منذ دقيقتين' : `منذ ${counted(m, 'دقائق', 'دقيقة')}`
   const h = Math.round(m / 60)
-  if (h < 24) return h === 1 ? 'منذ ساعة' : h === 2 ? 'منذ ساعتين' : `منذ ${h} ساعات`
+  if (h < 24) return h === 1 ? 'منذ ساعة' : h === 2 ? 'منذ ساعتين' : `منذ ${counted(h, 'ساعات', 'ساعة')}`
   const d = Math.round(h / 24)
-  if (d < 30) return d === 1 ? 'أمس' : d === 2 ? 'منذ يومين' : `منذ ${d} أيام`
+  if (d < 30) return d === 1 ? 'أمس' : d === 2 ? 'منذ يومين' : `منذ ${counted(d, 'أيام', 'يوماً')}`
   return fmtDate(iso)
 }
+
+/** العدد مع المعدود بالعربية: 3–10 جمع (5 دقائق)، 11 فأكثر مفرد (15 دقيقة) */
+const counted = (n: number, plural: string, single: string) => `${n} ${n >= 3 && n <= 10 ? plural : single}`
 
 /** أرقام عربية/فارسية ← لاتينية (لحقول الدخول) */
 export const latinDigits = (s: string) => s.replace(/[٠-٩]/g, (d) => String('٠١٢٣٤٥٦٧٨٩'.indexOf(d))).replace(/[۰-۹]/g, (d) => String('۰۱۲۳۴۵۶۷۸۹'.indexOf(d)))
@@ -41,3 +44,6 @@ export const recordTitle = (r: StudentRecord) => `${r.department} — ${stageLab
 
 /** مفتاح فريد لعنصر منشور (لمعرفة الجديد الذي لم يره الطالب بعد) */
 export const itemKey = (r: StudentRecord, it: { term: number; kind: string; published_at: string }) => `${r.student_id}|${it.kind}|${it.term}|${it.published_at}`
+
+/** مفتاح الإعلان في قائمة ما رآه الطالب */
+export const annKey = (a: { id: string }) => `ann:${a.id}`

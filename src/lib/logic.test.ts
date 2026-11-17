@@ -18,6 +18,9 @@ describe('portal logic', () => {
     expect(resultMessage(result('pass', 'ناجح بقرار')).mood).toBe('pass')
     expect(resultMessage(result('pass_r2')).mood).toBe('celebrate')
     expect(resultMessage(result('pass_carry')).mood).toBe('pass')
+    // الانتقال إلى المرحلة التالية في النتيجة السنوية فقط؛ نتيجة الفصل تذكر التحميل
+    expect(resultMessage(result('pass_carry')).headline).toBe('ناجح بالتحميل')
+    expect(resultMessage({ ...result('pass_carry'), scope: 0 }).headline).toBe('مبارك الانتقال إلى المرحلة التالية')
     expect(resultMessage(result('carry'))).toMatchObject({ mood: 'carry', headline: 'مكمل' })
     expect(resultMessage(result('fail')).mood).toBe('fail')
     expect(resultMessage(result('incomplete')).mood).toBe('neutral')
@@ -43,6 +46,11 @@ describe('portal logic', () => {
     const now = Date.parse('2026-11-09T12:00:00Z')
     expect(timeAgo('2026-11-09T11:59:30Z', now)).toBe('قبل قليل')
     expect(timeAgo('2026-11-07T12:00:00Z', now)).toBe('منذ يومين')
+    // العدد والمعدود: 5 دقائق، 15 دقيقة، 4 أيام، 12 يوماً
+    expect(timeAgo('2026-11-09T11:55:00Z', now)).toBe('منذ 5 دقائق')
+    expect(timeAgo('2026-11-09T11:45:00Z', now)).toBe('منذ 15 دقيقة')
+    expect(timeAgo('2026-11-05T12:00:00Z', now)).toBe('منذ 4 أيام')
+    expect(timeAgo('2026-10-28T12:00:00Z', now)).toBe('منذ 12 يوماً')
   })
 
   it('never carries exam marks in the demo payload (same contract as the database)', () => {

@@ -1,5 +1,6 @@
-import { Award, BadgeCheck, Download, EyeOff, Hourglass, Medal, ShieldCheck } from 'lucide-react'
-import { useEffect, useState } from 'react'
+import { Award, BadgeCheck, BookOpenCheck, Check, Download, EyeOff, Hourglass, Medal, Share2, ShieldCheck } from 'lucide-react'
+import { useCallback, useEffect, useState } from 'react'
+import { Guide } from '../components/Guide'
 import { RecordPicker } from '../components/RecordPicker'
 import { Confetti, Empty, Logo, Ornament, Qr, Seal, Seg, cx, printPage } from '../components/ui'
 import { SCOPE_LABEL, SHIFT_LABEL, fmtDate, formatCode, itemKey, stageLabel, yearLabel } from '../lib/format'
@@ -84,6 +85,25 @@ const TONE: Record<Tone, string> = { ok: 'bg-ok-soft text-ok', carry: 'bg-warn-s
 function ResultSheet({ rec, result, publishedAt, data }: { rec: StudentRecord; result: ResultSnapshot; publishedAt: string; data: PortalData }) {
   const msg = resultMessage(result)
   const link = verifyUrl(data.exam_url, rec.verify_code)
+  const [guide, setGuide] = useState(false)
+  const closeGuide = useCallback(() => setGuide(false), [])
+  const [copied, setCopied] = useState(false)
+  /** مشاركة رابط التحقق مع أي جهة (أو نسخه حين لا يدعم المتصفح المشاركة) */
+  const share = async () => {
+    if (!link) return
+    const text = `التحقق من نتيجة ${rec.full_name} — ${data.college.college_name}`
+    try {
+      if (navigator.share) {
+        await navigator.share({ title: 'التحقق من النتيجة', text, url: link })
+        return
+      }
+      await navigator.clipboard.writeText(link)
+      setCopied(true)
+      setTimeout(() => setCopied(false), 2500)
+    } catch {
+      /* ألغى الطالب المشاركة، أو النسخ غير مسموح */
+    }
+  }
   const inactive = rec.status !== 'active'
   const festive = msg.mood === 'celebrate' || msg.mood === 'pass'
   const tally = gradeTally(result)
@@ -254,16 +274,27 @@ function ResultSheet({ rec, result, publishedAt, data }: { rec: StudentRecord; r
         </footer>
       </article>
 
-      <div className="no-print flex gap-2">
-        <button type="button" className="btn-soft flex-1" onClick={() => printPage(`نتيجة ${SCOPE_LABEL[result.scope]} — ${rec.full_name}`)}>
+      <div className="no-print grid grid-cols-2 gap-2">
+        <button type="button" className={cx('btn-soft', !link && 'col-span-2')} onClick={() => printPage(`نتيجة ${SCOPE_LABEL[result.scope]} — ${rec.full_name}`)}>
           <Download className="size-4" /> حفظ النتيجة PDF
         </button>
         {link && (
-          <a className="btn-soft flex-1" href={link} target="_blank" rel="noreferrer">
+          <button type="button" className="btn-soft" onClick={() => void share()} aria-live="polite">
+            {copied ? <Check className="size-4 text-ok" /> : <Share2 className="size-4" />} {copied ? 'نُسخ رابط التحقق' : 'مشاركة رابط التحقق'}
+          </button>
+        )}
+      </div>
+      <div className="no-print mt-3 flex flex-wrap items-center justify-center gap-x-5 gap-y-2 text-sm font-semibold">
+        {link && (
+          <a className="inline-flex items-center gap-1.5 text-navy-text underline-offset-4 hover:underline" href={link} target="_blank" rel="noreferrer">
             <ShieldCheck className="size-4" /> صفحة التحقق
           </a>
         )}
+        <button type="button" className="inline-flex items-center gap-1.5 text-navy-text underline-offset-4 hover:underline" onClick={() => setGuide(true)}>
+          <BookOpenCheck className="size-4" /> كيف أقرأ نتيجتي؟
+        </button>
       </div>
+      <Guide open={guide} onClose={closeGuide} />
     </div>
   )
 }

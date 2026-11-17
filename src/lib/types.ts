@@ -79,4 +79,4 @@ export interface PortalData {
   server_time: string
 }
 
-export type ApiResult<T = unknown> = ({ ok: true } & T) | { ok: false; code: 'invalid' | 'locked' | 'closed' | 'session' | 'weak' | 'network'; error: string }
+export type ApiResult<T = unknown> = ({ ok: true } & T) | { ok: false; code: 'invalid' | 'locked' | 'closed' | 'session' | 'weak' | 'network' | 'server'; error: string }

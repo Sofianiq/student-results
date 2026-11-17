@@ -14,18 +14,28 @@ const KEY = (import.meta.env.VITE_SUPABASE_ANON_KEY as string | undefined)?.trim
 export const isDemo = !URL_ || !KEY
 
 const NETWORK: ApiResult<never> = { ok: false, code: 'network', error: 'تعذر الاتصال بالخادم. تحقق من اتصال الإنترنت ثم أعد المحاولة.' }
+/** وصل الطلب إلى الخادم لكنه لم يُنفَّذ (عطل مؤقت أو تحديث في الخدمة): ليست مشكلة في إنترنت الطالب */
+const SERVER: ApiResult<never> = { ok: false, code: 'server', error: 'خدمة البوابة غير متاحة مؤقتاً. حاول مرة أخرى بعد قليل.' }
+/** مهلة الطلب: على الشبكات الضعيفة لا يبقى التطبيق ينتظر بلا نهاية */
+const TIMEOUT_MS = 20_000
 
 async function rpc<T>(fn: string, args: Record<string, unknown>): Promise<T | typeof NETWORK> {
+  const ctrl = new AbortController()
+  const timer = setTimeout(() => ctrl.abort(), TIMEOUT_MS)
   try {
     const res = await fetch(`${URL_}/rest/v1/rpc/${fn}`, {
       method: 'POST',
       headers: { apikey: KEY!, Authorization: `Bearer ${KEY}`, 'Content-Type': 'application/json' },
       body: JSON.stringify(args),
+      signal: ctrl.signal,
+      cache: 'no-store',
     })
-    if (!res.ok) return NETWORK
+    if (!res.ok) return SERVER
     return (await res.json()) as T
   } catch {
     return NETWORK
+  } finally {
+    clearTimeout(timer)
   }
 }
 

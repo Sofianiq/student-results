@@ -1,8 +1,8 @@
 import { Award, BookOpenCheck, ChevronLeft, ClipboardList, EyeOff, KeyRound, Megaphone, Pin, Sparkles, X } from 'lucide-react'
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { InstallCard } from '../components/InstallCard'
 import { Credit, Ring, cx } from '../components/ui'
-import { SCOPE_LABEL, SHIFT_LABEL, fmtNum, itemKey, shortName, stageLabel, timeAgo, yearLabel } from '../lib/format'
+import { SCOPE_LABEL, SHIFT_LABEL, annKey, fmtNum, itemKey, shortName, stageLabel, timeAgo, yearLabel } from '../lib/format'
 import { courseworkSummary, isPassing, latestResult, resultMessage } from '../lib/logic'
 import type { Announcement, PortalData } from '../lib/types'
 import type { Tab } from '../App'
@@ -12,7 +12,15 @@ const HIDE_CODE_TIP = 'portal.tip.code'
 /** تحية حسب وقت اليوم */
 const greeting = (h = new Date().getHours()) => (h >= 4 && h < 12 ? 'صباح الخير' : h >= 12 && h < 17 ? 'أهلاً بك' : 'مساء الخير')
 
-export function Home({ data, seen, go }: { data: PortalData; seen: Set<string>; go: (t: Tab) => void }) {
+export function Home({ data, seen, markSeen, syncedAt, go }: { data: PortalData; seen: Set<string>; markSeen: (k: string[]) => void; syncedAt: string | null; go: (t: Tab) => void }) {
+  // الإعلانات الجديدة تبقى موسومة «جديد» طوال هذه الزيارة، ثم تُسجَّل مقروءة
+  const [newAnn, setNewAnn] = useState<Set<string>>(() => new Set())
+  useEffect(() => {
+    const unseen = data.announcements.filter((a) => !seen.has(annKey(a)))
+    if (!unseen.length) return
+    setNewAnn((prev) => new Set([...prev, ...unseen.map((a) => a.id)]))
+    markSeen(unseen.map(annKey))
+  }, [data.announcements, seen, markSeen])
   const rec = data.records[0]
   const result = latestResult(rec)
   const cw = [...rec.items].reverse().find((x) => x.kind === 'coursework')
@@ -171,14 +179,15 @@ export function Home({ data, seen, go }: { data: PortalData; seen: Set<string>; 
           </h2>
           <ul className="space-y-2.5">
             {data.announcements.map((a) => (
-              <AnnouncementCard key={a.id} a={a} />
+              <AnnouncementCard key={a.id} a={a} fresh={newAnn.has(a.id)} />
             ))}
           </ul>
         </section>
       )}
 
       <InstallCard />
-      <Credit className="pt-4" />
+      {syncedAt && <p className="pt-2 text-center text-[11px] text-faint">آخر تحديث للبيانات: {timeAgo(syncedAt)}</p>}
+      <Credit className="pt-2" />
     </div>
   )
 }
@@ -189,7 +198,7 @@ const LEVEL: Record<Announcement['level'], { bar: string; chip: string; label: s
   info: { bar: 'bg-line-strong', chip: 'bg-surface-2 text-muted', label: '' },
 }
 
-function AnnouncementCard({ a }: { a: Announcement }) {
+function AnnouncementCard({ a, fresh }: { a: Announcement; fresh?: boolean }) {
   const [open, setOpen] = useState(a.pinned || a.level !== 'info')
   const lv = LEVEL[a.level]
   return (
@@ -198,6 +207,7 @@ function AnnouncementCard({ a }: { a: Announcement }) {
       <button type="button" className="block w-full px-4 py-3.5 ps-5 text-start" onClick={() => setOpen((v) => !v)} aria-expanded={open}>
         <div className="flex flex-wrap items-center gap-2">
           {a.pinned && <Pin className="size-3.5 text-gold" />}
+          {fresh && <span className="chip bg-navy text-white dark:bg-gold dark:text-[#1a1407]">جديد</span>}
           {lv.label && <span className={cx('chip', lv.chip)}>{lv.label}</span>}
           <span className="font-bold">{a.title}</span>
         </div>

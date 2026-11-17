@@ -2,7 +2,7 @@ import { Award, ClipboardList, Home as HomeIcon, Moon, RefreshCw, Sun, UserRound
 import { useCallback, useEffect, useMemo, useState, useSyncExternalStore, type ReactNode } from 'react'
 import { Empty, Logo, Spinner, cx } from './components/ui'
 import { useTheme } from './lib/device'
-import { fmtDateTime, itemKey } from './lib/format'
+import { annKey, fmtDateTime, itemKey } from './lib/format'
 import { parseLoginHash } from './lib/logic'
 import { useSession } from './lib/store'
 import { Account } from './views/Account'
@@ -44,11 +44,13 @@ export default function App() {
   }, [index, safeIndex])
 
   // عناصر منشورة لم يفتحها الطالب بعد (نقطة ذهبية على التبويب)
+  const announcements = s.data?.announcements
   const fresh = useMemo(() => {
-    const out = { coursework: false, results: false }
+    const out = { coursework: false, results: false, home: false }
     for (const r of records) for (const it of r.items) if (!s.seen.has(itemKey(r, it))) out[it.kind] = true
+    out.home = (announcements ?? []).some((a) => !s.seen.has(annKey(a)))
     return out
-  }, [records, s.seen])
+  }, [records, announcements, s.seen])
 
   // مسح بطاقة دخول والتطبيق مفتوح: البطاقة نفسها ← الرئيسية، بطاقة طالب آخر ← خروج ثم دخول بها
   const link = parseLoginHash(hash)
@@ -84,7 +86,9 @@ export default function App() {
         <Logo size={84} />
         {s.offline ? (
           <>
-            <p className="relative max-w-xs text-sm text-white/85">تعذر الاتصال بالخادم. تحقق من اتصال الإنترنت ثم أعد المحاولة.</p>
+            <p className="relative max-w-xs text-sm text-white/85">
+              {s.offline === 'server' ? 'خدمة البوابة غير متاحة مؤقتاً. حاول مرة أخرى بعد قليل.' : 'تعذر الاتصال بالخادم. تحقق من اتصال الإنترنت ثم أعد المحاولة.'}
+            </p>
             <button type="button" className="btn-soft relative" onClick={() => void s.refresh()}>
               <RefreshCw className="size-4" /> إعادة المحاولة
             </button>
@@ -119,7 +123,7 @@ export default function App() {
       {s.offline && (
         <div className="no-print flex items-center justify-center gap-2 bg-warn-soft px-4 py-2 text-center text-xs font-medium text-warn" role="status">
           <WifiOff className="size-4 shrink-0" />
-          لا يوجد اتصال — تُعرض آخر نسخة محفوظة{s.syncedAt ? ` (${fmtDateTime(s.syncedAt)})` : ''}
+          {s.offline === 'server' ? 'تعذر التحديث مؤقتاً' : 'لا يوجد اتصال'} — تُعرض آخر نسخة محفوظة{s.syncedAt ? ` (${fmtDateTime(s.syncedAt)})` : ''}
         </div>
       )}
 
@@ -129,7 +133,7 @@ export default function App() {
             راجع مقرر قسمك للتأكد من تسجيلك في السنة الدراسية الحالية.
           </Empty>
         ) : tab === 'home' ? (
-          <Home data={data} seen={s.seen} go={go} />
+          <Home data={data} seen={s.seen} markSeen={s.markSeen} syncedAt={s.syncedAt} go={go} />
         ) : tab === 'coursework' ? (
           <Coursework data={data} index={safeIndex} onIndex={setIndex} seen={s.seen} markSeen={s.markSeen} />
         ) : tab === 'results' ? (
@@ -153,7 +157,7 @@ export default function App() {
         <div className="mx-auto flex max-w-md items-stretch rounded-3xl border border-line bg-surface/95 p-1.5 shadow-[0_12px_40px_-12px_rgb(20_40_75/0.45)] backdrop-blur">
           {TABS.map((t) => {
             const active = t.id === tab
-            const dot = (t.id === 'coursework' && fresh.coursework) || (t.id === 'results' && fresh.results)
+            const dot = (t.id === 'coursework' && fresh.coursework) || (t.id === 'results' && fresh.results) || (t.id === 'home' && fresh.home)
             return (
               <button
                 key={t.id}

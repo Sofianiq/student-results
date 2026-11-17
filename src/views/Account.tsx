@@ -1,5 +1,6 @@
-import { Check, ChevronLeft, GraduationCap, History, IdCard, KeyRound, LogOut, Moon, Sun } from 'lucide-react'
-import { useState, type FormEvent } from 'react'
+import { BookOpenCheck, Check, ChevronLeft, GraduationCap, History, IdCard, KeyRound, LogOut, Moon, Sun } from 'lucide-react'
+import { useCallback, useState, type FormEvent } from 'react'
+import { Guide } from '../components/Guide'
 import { InstallCard } from '../components/InstallCard'
 import { Credit, Spinner, cx } from '../components/ui'
 import { isDemo } from '../lib/api'
@@ -24,6 +25,8 @@ export function Account({
 }) {
   const rec = data.records[0]
   const [confirmOut, setConfirmOut] = useState(false)
+  const [guide, setGuide] = useState(false)
+  const closeGuide = useCallback(() => setGuide(false), [])
   return (
     <div className="space-y-3.5">
       <h1 className="display text-3xl">حسابي</h1>
@@ -91,6 +94,13 @@ export function Account({
       <ChangeCode onChangeCode={onChangeCode} changed={data.account.code_changed} />
 
       <section className="card rise divide-y divide-line">
+        <button type="button" className="flex w-full items-center justify-between px-5 py-4 text-start" onClick={() => setGuide(true)}>
+          <span className="flex items-center gap-3 font-semibold">
+            <BookOpenCheck className="size-5 text-gold" /> دليل الطالب
+            <span className="text-xs font-normal text-muted">قراءة النتيجة والتحقق منها</span>
+          </span>
+          <ChevronLeft className="size-5 text-faint" />
+        </button>
         <button type="button" className="flex w-full items-center justify-between px-5 py-4 text-start" onClick={toggleTheme} role="switch" aria-checked={dark}>
           <span className="flex items-center gap-3 font-semibold">
             {dark ? <Moon className="size-5 text-gold" /> : <Sun className="size-5 text-gold" />} الوضع الليلي
@@ -122,6 +132,7 @@ export function Account({
         </button>
       )}
 
+      <Guide open={guide} onClose={closeGuide} />
       <Credit className="pt-3" />
       <p className="text-center text-[11px] text-faint">الإصدار {__APP_VERSION__}{isDemo ? ' — وضع تجريبي' : ''}</p>
     </div>
