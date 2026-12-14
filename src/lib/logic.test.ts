@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import { demoData } from './demo'
 import { formatCode, latinDigits, shortName, timeAgo } from './format'
-import { courseworkSummary, gradeTally, latestResult, parseLoginHash, resultMessage, verifyUrl } from './logic'
-import type { ResultSnapshot } from './types'
+import { appealKey, appealSubjects, courseworkSummary, gradeTally, latestResult, openAppealFor, parseLoginHash, resultMessage, unseenAnswers, verifyUrl } from './logic'
+import type { Appeal, ResultSnapshot } from './types'
 
 const result = (status: string, statusText = ''): ResultSnapshot => ({ v: 1, scope: 1, sections: [], overallLabel: null, units: 0, status, statusText, failedTitle: '', failed: [], round: 'الأول', rank: null })
 
@@ -73,5 +73,29 @@ describe('portal logic', () => {
       { label: 'جيد', count: 2 },
       { label: 'ضعيف', count: 1 },
     ])
+  })
+
+  it('lists appealable subjects and blocks a second open appeal for the same subject', () => {
+    const d = demoData('7654321')
+    const rec = d.records[0]
+    const res = rec.items.find((x) => x.kind === 'results')!
+    const cw = rec.items.find((x) => x.kind === 'coursework')!
+    expect(appealSubjects(res)).toContain('علم الأمراض')
+    expect(appealSubjects(cw)).toHaveLength(7)
+    const a: Appeal = { id: 'x', student_id: rec.student_id, term: 1, kind: 'results', subject_name: 'علم الأمراض', reason: 'سبب', status: 'pending', response: null, created_at: '', handled_at: null }
+    const k = { student_id: rec.student_id, term: 1 as const, kind: 'results' as const }
+    expect(openAppealFor([a], k, 'علم الأمراض')).toBe(a)
+    expect(openAppealFor([a], { ...k, kind: 'coursework' }, 'علم الأمراض')).toBeUndefined()
+    expect(openAppealFor([{ ...a, status: 'rejected' }], k, 'علم الأمراض')).toBeUndefined()
+  })
+
+  it('flags committee answers the student has not seen yet', () => {
+    const answered = demoData('7654321').appeals!
+    expect(unseenAnswers(answered, new Set())).toHaveLength(1)
+    expect(unseenAnswers(answered, new Set(answered.map(appealKey)))).toHaveLength(0)
+    // تغيّر الحالة بعد الاطلاع (قيد المراجعة ← مقبول) يُنبّه الطالب من جديد
+    const reviewing = { ...answered[0], status: 'reviewing' as const }
+    expect(unseenAnswers([answered[0]], new Set([appealKey(reviewing)]))).toHaveLength(1)
+    expect(unseenAnswers([{ ...answered[0], status: 'pending' }], new Set())).toHaveLength(0)
   })
 })

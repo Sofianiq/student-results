@@ -1,7 +1,8 @@
-// الاتصال بقاعدة بيانات نظام اللجنة: أربع دوال فقط، دون أي مكتبة (طلبات مباشرة خفيفة)
+// الاتصال بقاعدة بيانات نظام اللجنة: خمس دوال فقط، دون أي مكتبة (طلبات مباشرة خفيفة)
 import { DEMO_ACCOUNTS, demoData } from './demo'
 import { latinDigits } from './format'
-import type { ApiResult, PortalData } from './types'
+import { APPEAL_MIN_REASON, appealSubjects, openAppealFor } from './logic'
+import type { Appeal, ApiResult, NewAppeal, PortalData } from './types'
 
 // يقبل الرابط حتى لو نُسخ مع / أو /rest/v1 في نهايته
 const URL_ = (import.meta.env.VITE_SUPABASE_URL as string | undefined)
@@ -41,6 +42,7 @@ async function rpc<T>(fn: string, args: Record<string, unknown>): Promise<T | ty
 
 type LoginResult = ApiResult<{ token: string; data: PortalData }>
 type MeResult = ApiResult<{ data: PortalData }>
+export type AppealResult = ApiResult<{ appeal: Appeal }>
 
 // ---------- الوضع التجريبي ----------
 const DEMO_CODES = 'portal.demo.codes'
@@ -54,9 +56,19 @@ const demoCodes = (): Record<string, string> => {
 }
 const clean = (s: string) => latinDigits(s).replace(/\s/g, '')
 const demoCodeOf = (login: string) => demoCodes()[login] ?? DEMO_ACCOUNTS.find((a) => a.login === login)?.code
+// طلبات إعادة النظر التي يقدّمها الطالب في الوضع التجريبي تُحفظ في الجهاز
+const DEMO_APPEALS = 'portal.demo.appeals'
+const demoAppeals = (): Record<string, Appeal[]> => {
+  try {
+    return JSON.parse(localStorage.getItem(DEMO_APPEALS) ?? '{}') as Record<string, Appeal[]>
+  } catch {
+    return {}
+  }
+}
 const demoPayload = (login: string): PortalData => {
   const d = demoData(login)
   d.account.code_changed = !!demoCodes()[login]
+  d.appeals = [...(demoAppeals()[login] ?? []), ...(d.appeals ?? [])].sort((a, b) => b.created_at.localeCompare(a.created_at))
   return d
 }
 
@@ -85,6 +97,32 @@ export const api = {
     if (clean(next).length < 6) return { ok: false, code: 'weak', error: 'الرمز الجديد يجب ألا يقل عن 6 خانات.' }
     localStorage.setItem(DEMO_CODES, JSON.stringify({ ...demoCodes(), [l]: clean(next) }))
     return { ok: true }
+  },
+
+  /** تقديم طلب إعادة النظر في درجة مادة منشورة للطالب */
+  async createAppeal(token: string, a: NewAppeal): Promise<AppealResult> {
+    if (!isDemo)
+      return rpc<AppealResult>('portal_appeal_create', { p_token: token, p_student_id: a.student_id, p_term: a.term, p_kind: a.kind, p_subject: a.subject, p_reason: a.reason })
+    await wait()
+    const l = token.replace('demo-', '')
+    if (!demoCodeOf(l)) return { ok: false, code: 'session', error: 'انتهت الجلسة. سجّل الدخول مجدداً.' }
+    const d = demoPayload(l)
+    if (!d.appeals_open) return { ok: false, code: 'closed', error: 'باب طلبات إعادة النظر مغلق حالياً. تابع إعلانات اللجنة الامتحانية.' }
+    const rec = d.records.find((r) => r.student_id === a.student_id)
+    if (!rec) return { ok: false, code: 'invalid', error: 'تعذر تقديم الطلب لهذا السجل.' }
+    if (a.kind === 'results' && rec.withheld) return { ok: false, code: 'invalid', error: 'نتيجتك محجوبة مؤقتاً؛ راجع اللجنة الامتحانية.' }
+    const item = rec.items.find((x) => x.kind === a.kind && x.term === a.term)
+    const subject = a.subject.trim()
+    if (!item || !appealSubjects(item).includes(subject)) return { ok: false, code: 'invalid', error: 'المادة غير موجودة في ما نُشر لك.' }
+    const reason = a.reason.trim().replace(/\s+/g, ' ').slice(0, 1000)
+    if (reason.length < APPEAL_MIN_REASON) return { ok: false, code: 'weak', error: 'اكتب سبب الطلب بوضوح (10 أحرف على الأقل).' }
+    if (openAppealFor(d.appeals, { student_id: rec.student_id, term: a.term, kind: a.kind }, subject))
+      return { ok: false, code: 'duplicate', error: 'لديك طلب قائم لهذه المادة؛ انتظر رد اللجنة الامتحانية.' }
+    const mine = demoAppeals()[l] ?? []
+    if (mine.filter((x) => Date.now() - new Date(x.created_at).getTime() < 86400_000).length >= 10) return { ok: false, code: 'locked', error: 'طلبات كثيرة خلال يوم واحد. حاول غداً.' }
+    const appeal: Appeal = { id: `demo-${Date.now().toString(36)}`, student_id: rec.student_id, term: a.term, kind: a.kind, subject_name: subject, reason, status: 'pending', response: null, created_at: new Date().toISOString(), handled_at: null }
+    localStorage.setItem(DEMO_APPEALS, JSON.stringify({ ...demoAppeals(), [l]: [appeal, ...mine] }))
+    return { ok: true, appeal }
   },
 
   async logout(token: string): Promise<void> {

@@ -150,6 +150,9 @@ const base = (login: string, records: StudentRecord[]): PortalData => ({
       department: 'تقنيات الأشعة والسونار',
     },
   ],
+  appeals_open: true,
+  appeals_note: 'تُقبل طلبات إعادة النظر خلال أسبوع من إعلان النتائج.',
+  appeals: [],
   server_time: new Date().toISOString(),
 })
 
@@ -180,12 +183,28 @@ export function demoData(login: string): PortalData {
     ])
   }
   if (login === '7654321') {
-    return base(login, [
+    const d = base(login, [
       record('demo0002carry', 'زينب حيدر عبد الله جاسم', '2026-2027', 2, [
         { term: 1, kind: 'coursework', published_at: days(40), data: { v: 1, subjects: cw1.subjects.map((s, i) => ({ ...s, cw: s.cw == null ? 21 : Math.max(12, s.cw - 9 - (i % 3)) })) } },
         { term: 1, kind: 'results', published_at: days(2), data: carryTerm1 },
       ]),
     ])
+    // طلب سابق ردّت عليه اللجنة (يظهر في «حسابي ← طلبات إعادة النظر»)
+    d.appeals = [
+      {
+        id: 'demo-ap1',
+        student_id: 'demo0002carry',
+        term: 1,
+        kind: 'coursework',
+        subject_name: 'الفيزياء الشعاعية',
+        reason: 'درجة السعي لا تتضمن درجة التقرير الذي سلّمته في موعده.',
+        status: 'accepted',
+        response: 'رُوجع سجل التقارير وأُضيفت درجة التقرير، وسيظهر السعي المحدّث بعد إعادة النشر.',
+        created_at: days(20),
+        handled_at: days(18),
+      },
+    ]
+    return d
   }
   return base(login, [
     record('demo0001pass', 'علي حسين كاظم الموسوي', '2026-2027', 2, [

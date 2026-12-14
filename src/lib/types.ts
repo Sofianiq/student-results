@@ -69,6 +69,32 @@ export interface Announcement {
   department: string | null
 }
 
+export type AppealStatus = 'pending' | 'reviewing' | 'accepted' | 'rejected'
+export type AppealKind = 'coursework' | 'results'
+
+/** طلب إعادة النظر في درجة مادة (اعتراض) يقدّمه الطالب وترد عليه اللجنة الامتحانية */
+export interface Appeal {
+  id: string
+  student_id: string
+  term: Scope
+  kind: AppealKind
+  subject_name: string
+  reason: string
+  status: AppealStatus
+  /** رد اللجنة الامتحانية */
+  response: string | null
+  created_at: string
+  handled_at: string | null
+}
+
+export interface NewAppeal {
+  student_id: string
+  term: Scope
+  kind: AppealKind
+  subject: string
+  reason: string
+}
+
 export interface PortalData {
   account: { login_id: string; code_changed: boolean }
   college: { university_name: string; college_name: string }
@@ -76,7 +102,13 @@ export interface PortalData {
   exam_url: string | null
   records: StudentRecord[]
   announcements: Announcement[]
+  /** باب طلبات إعادة النظر مفتوح من اللجنة الامتحانية */
+  appeals_open?: boolean
+  /** ملاحظة اللجنة حول طلبات إعادة النظر (المدة، الشروط) */
+  appeals_note?: string | null
+  /** طلبات الطالب (الأحدث أولاً) */
+  appeals?: Appeal[]
   server_time: string
 }
 
-export type ApiResult<T = unknown> = ({ ok: true } & T) | { ok: false; code: 'invalid' | 'locked' | 'closed' | 'session' | 'weak' | 'network' | 'server'; error: string }
+export type ApiResult<T = unknown> = ({ ok: true } & T) | { ok: false; code: 'invalid' | 'locked' | 'closed' | 'session' | 'weak' | 'duplicate' | 'network' | 'server'; error: string }

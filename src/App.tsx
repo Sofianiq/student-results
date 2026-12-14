@@ -3,7 +3,7 @@ import { useCallback, useEffect, useMemo, useState, useSyncExternalStore, type R
 import { Empty, Logo, Spinner, cx } from './components/ui'
 import { useTheme } from './lib/device'
 import { annKey, fmtDateTime, itemKey } from './lib/format'
-import { parseLoginHash } from './lib/logic'
+import { parseLoginHash, unseenAnswers } from './lib/logic'
 import { useSession } from './lib/store'
 import { Account } from './views/Account'
 import { Coursework } from './views/Coursework'
@@ -45,12 +45,14 @@ export default function App() {
 
   // عناصر منشورة لم يفتحها الطالب بعد (نقطة ذهبية على التبويب)
   const announcements = s.data?.announcements
+  const appeals = s.data?.appeals
   const fresh = useMemo(() => {
-    const out = { coursework: false, results: false, home: false }
+    const out = { coursework: false, results: false, home: false, account: false }
     for (const r of records) for (const it of r.items) if (!s.seen.has(itemKey(r, it))) out[it.kind] = true
     out.home = (announcements ?? []).some((a) => !s.seen.has(annKey(a)))
+    out.account = unseenAnswers(appeals, s.seen).length > 0
     return out
-  }, [records, announcements, s.seen])
+  }, [records, announcements, appeals, s.seen])
 
   // مسح بطاقة دخول والتطبيق مفتوح: البطاقة نفسها ← الرئيسية، بطاقة طالب آخر ← خروج ثم دخول بها
   const link = parseLoginHash(hash)
@@ -135,9 +137,9 @@ export default function App() {
         ) : tab === 'home' ? (
           <Home data={data} seen={s.seen} markSeen={s.markSeen} syncedAt={s.syncedAt} go={go} />
         ) : tab === 'coursework' ? (
-          <Coursework data={data} index={safeIndex} onIndex={setIndex} seen={s.seen} markSeen={s.markSeen} />
+          <Coursework data={data} index={safeIndex} onIndex={setIndex} seen={s.seen} markSeen={s.markSeen} onAppeal={s.createAppeal} />
         ) : tab === 'results' ? (
-          <Results data={data} index={safeIndex} onIndex={setIndex} seen={s.seen} markSeen={s.markSeen} />
+          <Results data={data} index={safeIndex} onIndex={setIndex} seen={s.seen} markSeen={s.markSeen} onAppeal={s.createAppeal} />
         ) : (
           <Account
             data={data}
@@ -145,6 +147,8 @@ export default function App() {
             toggleTheme={theme.toggle}
             onChangeCode={s.changeCode}
             onSignOut={() => void s.signOut()}
+            seen={s.seen}
+            markSeen={s.markSeen}
             onOpenRecord={(i) => {
               setIndex(i)
               go('results')
@@ -157,7 +161,7 @@ export default function App() {
         <div className="mx-auto flex max-w-md items-stretch rounded-3xl border border-line bg-surface/95 p-1.5 shadow-[0_12px_40px_-12px_rgb(20_40_75/0.45)] backdrop-blur">
           {TABS.map((t) => {
             const active = t.id === tab
-            const dot = (t.id === 'coursework' && fresh.coursework) || (t.id === 'results' && fresh.results) || (t.id === 'home' && fresh.home)
+            const dot = fresh[t.id]
             return (
               <button
                 key={t.id}

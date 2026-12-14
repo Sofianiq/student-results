@@ -1,9 +1,9 @@
-import { Award, BookOpenCheck, ChevronLeft, ClipboardList, EyeOff, KeyRound, Megaphone, Pin, Sparkles, X } from 'lucide-react'
+import { Award, BookOpenCheck, ChevronLeft, ClipboardList, EyeOff, KeyRound, Megaphone, Pin, Scale, Sparkles, X } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { InstallCard } from '../components/InstallCard'
 import { Credit, Ring, cx } from '../components/ui'
 import { SCOPE_LABEL, SHIFT_LABEL, annKey, fmtNum, itemKey, shortName, stageLabel, timeAgo, yearLabel } from '../lib/format'
-import { courseworkSummary, isPassing, latestResult, resultMessage } from '../lib/logic'
+import { APPEAL_STATUS_TEXT, courseworkSummary, isPassing, latestResult, resultMessage, unseenAnswers } from '../lib/logic'
 import type { Announcement, PortalData } from '../lib/types'
 import type { Tab } from '../App'
 
@@ -42,6 +42,7 @@ export function Home({ data, seen, markSeen, syncedAt, go }: { data: PortalData;
     }
   }
   const isNew = (it: { term: number; kind: string; published_at: string } | undefined) => !!it && !seen.has(itemKey(rec, it))
+  const answers = unseenAnswers(data.appeals, seen)
 
   return (
     <div className="space-y-3.5">
@@ -68,6 +69,22 @@ export function Home({ data, seen, markSeen, syncedAt, go }: { data: PortalData;
           <div className="min-w-0 flex-1">
             <div className="display text-xl">النتيجة محجوبة مؤقتاً</div>
             <div className="text-sm text-muted">{rec.withheld_note || 'راجع اللجنة الامتحانية للاستفسار.'}</div>
+          </div>
+          <ChevronLeft className="size-5 shrink-0 text-faint" />
+        </button>
+      )}
+
+      {/* رد اللجنة على طلب إعادة النظر */}
+      {answers.length > 0 && (
+        <button type="button" onClick={() => go('account')} className="card rise flex w-full items-center gap-4 p-5 text-start" data-appeal-answer>
+          <div className="flex size-14 shrink-0 items-center justify-center rounded-2xl bg-gold-soft text-gold-text">
+            <Scale className="size-7" />
+          </div>
+          <div className="min-w-0 flex-1">
+            <div className="display text-xl">{answers.length === 1 ? 'ردّت اللجنة على طلبك' : `ردّت اللجنة على ${answers.length} من طلباتك`}</div>
+            <div className="truncate text-sm text-muted">
+              {answers[0].subject_name} — {APPEAL_STATUS_TEXT[answers[0].status]}
+            </div>
           </div>
           <ChevronLeft className="size-5 shrink-0 text-faint" />
         </button>

@@ -1,12 +1,28 @@
 import { Download, Hourglass, ShieldCheck } from 'lucide-react'
 import { useEffect, useState } from 'react'
+import { AppealButton } from '../components/Appeals'
 import { RecordPicker } from '../components/RecordPicker'
 import { Empty, Logo, Ornament, Ring, Seal, Seg, cx, printPage } from '../components/ui'
 import { SCOPE_LABEL, SHIFT_LABEL, fmtDate, fmtNum, itemKey, stageLabel, timeAgo, yearLabel } from '../lib/format'
 import { courseworkSummary } from '../lib/logic'
-import type { CourseworkSnapshot, PortalData, StudentRecord, Term } from '../lib/types'
+import type { AppealResult } from '../lib/api'
+import type { CourseworkSnapshot, NewAppeal, PortalData, StudentRecord, Term } from '../lib/types'
 
-export function Coursework({ data, index, onIndex, seen, markSeen }: { data: PortalData; index: number; onIndex: (i: number) => void; seen: Set<string>; markSeen: (k: string[]) => void }) {
+export function Coursework({
+  data,
+  index,
+  onIndex,
+  seen,
+  markSeen,
+  onAppeal,
+}: {
+  data: PortalData
+  index: number
+  onIndex: (i: number) => void
+  seen: Set<string>
+  markSeen: (k: string[]) => void
+  onAppeal: (a: NewAppeal) => Promise<AppealResult>
+}) {
   const records = data.records
   const rec = records[index]
   const items = rec.items.filter((x) => x.kind === 'coursework')
@@ -40,6 +56,9 @@ export function Coursework({ data, index, onIndex, seen, markSeen }: { data: Por
       {item && item.kind === 'coursework' ? (
         <>
           <CourseworkList key={`${rec.student_id}|${term}`} data={item.data} publishedAt={item.published_at} onSave={() => printPage(`سعي ${SCOPE_LABEL[term]} — ${rec.full_name}`)} />
+          <div className="mt-3">
+            <AppealButton data={data} rec={rec} item={item} onCreate={onAppeal} />
+          </div>
           <CourseworkSheet rec={rec} term={term} snapshot={item.data} publishedAt={item.published_at} data={data} />
         </>
       ) : (

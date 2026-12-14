@@ -1,8 +1,9 @@
 // حالة الجلسة: رمز الجلسة وآخر نسخة من البيانات تُحفظان في الجهاز ليفتح التطبيق فوراً ويعمل دون اتصال
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { api } from './api'
+import { api, type AppealResult } from './api'
 import { annKey, itemKey } from './format'
-import type { ApiResult, PortalData } from './types'
+import { appealKey } from './logic'
+import type { ApiResult, NewAppeal, PortalData } from './types'
 
 const TOKEN = 'portal.token'
 const CACHE = 'portal.data'
@@ -47,6 +48,8 @@ export interface Session {
   signOut: () => Promise<void>
   refresh: () => Promise<void>
   changeCode: (current: string, next: string) => Promise<ApiResult>
+  /** تقديم طلب إعادة النظر؛ يُضاف الطلب فوراً إلى «طلباتي» */
+  createAppeal: (a: NewAppeal) => Promise<AppealResult>
   markSeen: (keys: string[]) => void
 }
 
@@ -114,7 +117,11 @@ export function useSession(): Session {
       if (r.ok) {
         // أول دخول على هذا الجهاز: ما نُشر سابقاً لا يُعد «جديداً»
         if (!read(SEEN)) {
-          const keys = [...r.data.records.flatMap((rec) => rec.items.map((it) => itemKey(rec, it))), ...r.data.announcements.map(annKey)]
+          const keys = [
+            ...r.data.records.flatMap((rec) => rec.items.map((it) => itemKey(rec, it))),
+            ...r.data.announcements.map(annKey),
+            ...(r.data.appeals ?? []).map(appealKey),
+          ]
           write(SEEN, JSON.stringify(keys))
           setSeen(new Set(keys))
         }
@@ -144,6 +151,30 @@ export function useSession(): Session {
     return r
   }, [])
 
+  const createAppeal = useCallback(
+    async (a: NewAppeal): Promise<AppealResult> => {
+      const t = read(TOKEN)
+      if (!t) return { ok: false, code: 'session', error: 'انتهت الجلسة. سجّل الدخول مجدداً.' }
+      const r = await api.createAppeal(t, a)
+      if (r.ok) {
+        setData((d) => {
+          if (!d) return d
+          const next = { ...d, appeals: [r.appeal, ...(d.appeals ?? []).filter((x) => x.id !== r.appeal.id)] }
+          write(CACHE, JSON.stringify(next))
+          return next
+        })
+      } else if (r.code === 'session') {
+        store(null, null)
+        setNotice(r.error)
+      } else if (r.code === 'closed') {
+        // أُغلق باب الطلبات (أو البوابة) بعد آخر تحديث: تُحدَّث البيانات ليختفي الزر
+        void refresh()
+      }
+      return r
+    },
+    [store, refresh],
+  )
+
   const markSeen = useCallback((keys: string[]) => {
     setSeen((prev) => {
       if (keys.every((k) => prev.has(k))) return prev
@@ -154,5 +185,5 @@ export function useSession(): Session {
     })
   }, [])
 
-  return { token, data, syncedAt, loading, offline, notice, seen, signIn, signOut, refresh, changeCode, markSeen }
+  return { token, data, syncedAt, loading, offline, notice, seen, signIn, signOut, refresh, changeCode, createAppeal, markSeen }
 }

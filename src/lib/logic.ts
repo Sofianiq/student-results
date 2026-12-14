@@ -1,5 +1,5 @@
 // منطق العرض الخالص (قابل للاختبار): ملخص السعي، رسالة النتيجة، رابط التحقق، الدخول المباشر من رمز QR
-import type { CourseworkSnapshot, ResultSnapshot, StudentRecord } from './types'
+import type { Appeal, AppealKind, CourseworkSnapshot, Item, ResultSnapshot, Scope, StudentRecord } from './types'
 
 export interface CourseworkSummary {
   count: number
@@ -100,3 +100,34 @@ export function latestResult(r: StudentRecord) {
   const res = r.items.filter((x) => x.kind === 'results')
   return res.find((x) => x.term === 0) ?? res.find((x) => x.term === 2) ?? res.find((x) => x.term === 1)
 }
+
+// ---------- طلبات إعادة النظر ----------
+
+export const APPEAL_STATUS_TEXT: Record<Appeal['status'], string> = {
+  pending: 'بانتظار اللجنة',
+  reviewing: 'قيد المراجعة',
+  accepted: 'مقبول',
+  rejected: 'مرفوض',
+}
+
+/** الحد الأدنى لطول سبب الطلب (يطابق التحقق في الخادم) */
+export const APPEAL_MIN_REASON = 10
+
+export const isOpenAppeal = (a: Pick<Appeal, 'status'>) => a.status === 'pending' || a.status === 'reviewing'
+
+/** المواد التي يمكن الاعتراض عليها في عنصر منشور: مواد السعي، أو مواد النتيجة (بفصليها في السنوية) */
+export function appealSubjects(item: Item): string[] {
+  const names = item.kind === 'coursework' ? item.data.subjects.map((s) => s.name) : item.data.sections.flatMap((sec) => sec.rows.map((r) => r.name))
+  return [...new Set(names)]
+}
+
+/** الطلب المفتوح لنفس المادة في نفس العنصر (لا يُسمح بطلب ثانٍ حتى ترد اللجنة) */
+export function openAppealFor(appeals: Appeal[] | undefined, k: { student_id: string; term: Scope; kind: AppealKind }, subject: string): Appeal | undefined {
+  return (appeals ?? []).find((a) => a.student_id === k.student_id && a.term === k.term && a.kind === k.kind && a.subject_name === subject && isOpenAppeal(a))
+}
+
+/** مفتاح «رأى الطالب هذا الرد»: يتغير مع كل تغيير في الحالة حتى يُنبَّه للرد الجديد */
+export const appealKey = (a: Pick<Appeal, 'id' | 'status'>) => `appeal:${a.id}:${a.status}`
+
+/** الطلبات التي ردّت عليها اللجنة ولم يطّلع الطالب على ردها بعد */
+export const unseenAnswers = (appeals: Appeal[] | undefined, seen: Set<string>) => (appeals ?? []).filter((a) => a.status !== 'pending' && !seen.has(appealKey(a)))

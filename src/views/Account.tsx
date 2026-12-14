@@ -1,5 +1,6 @@
 import { BookOpenCheck, Check, ChevronLeft, GraduationCap, History, IdCard, KeyRound, LogOut, Moon, Sun } from 'lucide-react'
 import { useCallback, useState, type FormEvent } from 'react'
+import { AppealList } from '../components/Appeals'
 import { Guide } from '../components/Guide'
 import { InstallCard } from '../components/InstallCard'
 import { Credit, Spinner, cx } from '../components/ui'
@@ -15,8 +16,12 @@ export function Account({
   onChangeCode,
   onSignOut,
   onOpenRecord,
+  seen,
+  markSeen,
 }: {
   data: PortalData
+  seen: Set<string>
+  markSeen: (k: string[]) => void
   dark: boolean
   toggleTheme: () => void
   onChangeCode: (current: string, next: string) => Promise<ApiResult>
@@ -90,6 +95,8 @@ export function Account({
           })}
         </ul>
       </section>
+
+      <AppealList data={data} seen={seen} markSeen={markSeen} />
 
       <ChangeCode onChangeCode={onChangeCode} changed={data.account.code_changed} />
 

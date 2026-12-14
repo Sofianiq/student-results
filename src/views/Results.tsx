@@ -1,13 +1,29 @@
 import { Award, BadgeCheck, BookOpenCheck, Check, Download, EyeOff, Hourglass, Medal, Share2, ShieldCheck } from 'lucide-react'
 import { useCallback, useEffect, useState } from 'react'
+import { AppealButton } from '../components/Appeals'
 import { Guide } from '../components/Guide'
 import { RecordPicker } from '../components/RecordPicker'
 import { Confetti, Empty, Logo, Ornament, Qr, Seal, Seg, cx, printPage } from '../components/ui'
 import { SCOPE_LABEL, SHIFT_LABEL, fmtDate, formatCode, itemKey, stageLabel, yearLabel } from '../lib/format'
 import { gradeTally, resultMessage, verifyUrl, type Mood } from '../lib/logic'
-import type { PortalData, ResultSnapshot, Scope, StudentRecord, Tone } from '../lib/types'
+import type { AppealResult } from '../lib/api'
+import type { NewAppeal, PortalData, ResultSnapshot, Scope, StudentRecord, Tone } from '../lib/types'
 
-export function Results({ data, index, onIndex, seen, markSeen }: { data: PortalData; index: number; onIndex: (i: number) => void; seen: Set<string>; markSeen: (k: string[]) => void }) {
+export function Results({
+  data,
+  index,
+  onIndex,
+  seen,
+  markSeen,
+  onAppeal,
+}: {
+  data: PortalData
+  index: number
+  onIndex: (i: number) => void
+  seen: Set<string>
+  markSeen: (k: string[]) => void
+  onAppeal: (a: NewAppeal) => Promise<AppealResult>
+}) {
   const rec = data.records[index]
   const items = rec.items.filter((x) => x.kind === 'results')
   const best = (): Scope => (items.some((x) => x.term === 0) ? 0 : items.some((x) => x.term === 2) ? 2 : 1)
@@ -42,7 +58,12 @@ export function Results({ data, index, onIndex, seen, markSeen }: { data: Portal
       {rec.withheld ? (
         <Withheld note={rec.withheld_note} />
       ) : item && item.kind === 'results' ? (
-        <ResultSheet key={`${rec.student_id}|${scope}`} rec={rec} result={item.data} publishedAt={item.published_at} data={data} />
+        <>
+          <ResultSheet key={`${rec.student_id}|${scope}`} rec={rec} result={item.data} publishedAt={item.published_at} data={data} />
+          <div className="mt-3">
+            <AppealButton data={data} rec={rec} item={item} onCreate={onAppeal} />
+          </div>
+        </>
       ) : (
         <Empty icon={<Hourglass className="size-7" />} title="لم تُعلن النتيجة بعد">
           ستظهر {scope === 0 ? 'نتيجتك السنوية' : `نتيجة ${SCOPE_LABEL[scope]}`} هنا فور اعتمادها ونشرها من اللجنة الامتحانية.
