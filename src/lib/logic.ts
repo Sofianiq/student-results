@@ -46,6 +46,9 @@ export function resultMessage(r: ResultSnapshot): ResultMessage {
       return { mood: 'carry', headline: 'مكمل', line: 'ما زالت الفرصة أمامك؛ نتمنى لك التوفيق في امتحانات الدور الثاني.' }
     case 'fail':
       return { mood: 'fail', headline: 'لم يحالفك الحظ هذه المرة', line: 'النجاح يبدأ بمحاولة جديدة؛ نتمنى لك التوفيق في العام القادم.' }
+    case 'undecided':
+      // المرحلة الرابعة لا تحميل فيها: حالة الطالب قرار تتخذه اللجنة الامتحانية
+      return { mood: 'neutral', headline: 'بانتظار قرار اللجنة الامتحانية', line: 'لم تجتز مادة أو أكثر، ولا تحميل في المرحلة الرابعة؛ ستُعلن حالتك بعد قرار اللجنة الامتحانية.' }
     case 'withdrawn':
       return { mood: 'neutral', headline: 'منسحب', line: '' }
     case 'postponed':

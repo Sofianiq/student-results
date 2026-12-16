@@ -26,7 +26,7 @@ export interface ResultSnapshot {
   sections: { term: Term; label: string | null; units: number; rows: ResultRow[] }[]
   overallLabel: string | null
   units: number
-  /** pass | pass_r2 | pass_carry | carry | fail | incomplete | none | withdrawn | postponed */
+  /** pass | pass_r2 | pass_carry | carry | fail | undecided | incomplete | none | withdrawn | postponed */
   status: string
   statusText: string
   failedTitle: string

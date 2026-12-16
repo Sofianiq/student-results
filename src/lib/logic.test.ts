@@ -18,6 +18,8 @@ describe('portal logic', () => {
     expect(resultMessage(result('pass', 'ناجح بقرار')).mood).toBe('pass')
     expect(resultMessage(result('pass_r2')).mood).toBe('celebrate')
     expect(resultMessage(result('pass_carry')).mood).toBe('pass')
+    // المرحلة الرابعة: لا تحميل، والحالة بانتظار قرار اللجنة (ليست «غير مكتملة»)
+    expect(resultMessage(result('undecided'))).toMatchObject({ mood: 'neutral', headline: 'بانتظار قرار اللجنة الامتحانية' })
     // الانتقال إلى المرحلة التالية في النتيجة السنوية فقط؛ نتيجة الفصل تذكر التحميل
     expect(resultMessage(result('pass_carry')).headline).toBe('ناجح بالتحميل')
     expect(resultMessage({ ...result('pass_carry'), scope: 0 }).headline).toBe('مبارك الانتقال إلى المرحلة التالية')
