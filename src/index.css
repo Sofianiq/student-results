@@ -1,4 +1,6 @@
 @import 'tailwindcss';
+/* نماذج إعادة التصميم لا تدخل في التطبيق: لا تُستخرج منها أصناف */
+@source not '../design';
 @import '@fontsource/ibm-plex-sans-arabic/arabic-400.css';
 @import '@fontsource/ibm-plex-sans-arabic/arabic-500.css';
 @import '@fontsource/ibm-plex-sans-arabic/arabic-600.css';

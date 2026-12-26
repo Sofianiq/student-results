@@ -24,6 +24,8 @@
     "react-dom": "^19.3.1"
   },
   "devDependencies": {
+    "@fontsource-variable/alexandria": "^6.0.0",
+    "@fontsource/markazi-text": "^6.0.0",
     "@tailwindcss/vite": "^4.3.3",
     "@types/node": "^22.20.5",
     "@types/react": "^19.3.0",
