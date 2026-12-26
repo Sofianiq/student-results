@@ -142,7 +142,44 @@ function ResultSheet({ rec, result, publishedAt, data }: { rec: StudentRecord; r
 
   return (
     <div className="space-y-3">
-      <article className="card print-area rise overflow-hidden">
+      <article className="card print-area result-sheet rise overflow-hidden">
+        {/* الحالة النهائية والتقدير العام: أول ما يراه الطالب. وفي الطباعة تعود إلى موضعها بعد بيانات الطالب (index.css) */}
+        <section className={cx('print-tight relative mx-4 my-4 overflow-hidden rounded-2xl px-5 py-6 text-center print:my-0', MOOD[msg.mood].wrap)} data-result-status>
+          {msg.mood === 'celebrate' && <Confetti />}
+          <div className="relative">
+            {festive && (
+              <div className="no-print mx-auto mb-2 flex size-14 items-center justify-center rounded-full bg-white/10 text-gold-2 ring-1 ring-gold-2/50">
+                <Award className="size-8" />
+              </div>
+            )}
+            <div className={cx('display text-3xl', MOOD[msg.mood].title)}>{inactive ? result.statusText : msg.headline}</div>
+            {!inactive && (
+              <div className="mt-2 inline-flex items-center gap-1.5 rounded-full bg-white/15 px-3 py-1 text-sm font-bold ring-1 ring-current/20">
+                <BadgeCheck className="size-4" /> حالة الطالب: {result.statusText}
+              </div>
+            )}
+            {!inactive && result.overallLabel && (
+              <div className="no-print mx-1 mt-2 inline-flex items-center rounded-full bg-white/15 px-3 py-1 text-sm font-bold ring-1 ring-current/20">التقدير العام: {result.overallLabel}</div>
+            )}
+            {msg.line && <p className="mx-auto mt-3 max-w-sm text-sm leading-relaxed opacity-90">{msg.line}</p>}
+            {result.rank != null && (
+              <div className="mt-3 inline-flex items-center gap-1.5 rounded-full bg-gold px-3.5 py-1.5 text-sm font-bold text-[#1a1407]">
+                <Medal className="size-4" /> {result.rank === 1 ? 'الأول على المرحلة' : `من الأوائل — الترتيب ${result.rank} على المرحلة`}
+              </div>
+            )}
+            {result.failed.length > 0 && (
+              <div className="mt-4 rounded-xl bg-white/60 px-4 py-3 text-start text-sm dark:bg-black/20">
+                <div className="mb-1 font-bold">{result.failedTitle}</div>
+                <ul className="list-disc space-y-0.5 ps-5">
+                  {result.failed.map((f) => (
+                    <li key={f}>{f}</li>
+                  ))}
+                </ul>
+              </div>
+            )}
+          </div>
+        </section>
+
         {/* الترويسة */}
         <header className="hero px-5 pt-5 pb-4 text-center">
           <div className="relative flex flex-col items-center">
@@ -167,40 +204,6 @@ function ResultSheet({ rec, result, publishedAt, data }: { rec: StudentRecord; r
           <Info label="النتيجة" value={SCOPE_LABEL[result.scope]} />
           <Info label="الدور الامتحاني" value={result.round} />
         </dl>
-
-        {/* الحالة النهائية */}
-        <section className={cx('print-tight relative mx-4 overflow-hidden rounded-2xl px-5 py-6 text-center', MOOD[msg.mood].wrap)}>
-          {msg.mood === 'celebrate' && <Confetti />}
-          <div className="relative">
-            {festive && (
-              <div className="no-print mx-auto mb-2 flex size-14 items-center justify-center rounded-full bg-white/10 text-gold-2 ring-1 ring-gold-2/50">
-                <Award className="size-8" />
-              </div>
-            )}
-            <div className={cx('display text-3xl', MOOD[msg.mood].title)}>{inactive ? result.statusText : msg.headline}</div>
-            {!inactive && (
-              <div className="mt-2 inline-flex items-center gap-1.5 rounded-full bg-white/15 px-3 py-1 text-sm font-bold ring-1 ring-current/20">
-                <BadgeCheck className="size-4" /> حالة الطالب: {result.statusText}
-              </div>
-            )}
-            {msg.line && <p className="mx-auto mt-3 max-w-sm text-sm leading-relaxed opacity-90">{msg.line}</p>}
-            {result.rank != null && (
-              <div className="mt-3 inline-flex items-center gap-1.5 rounded-full bg-gold px-3.5 py-1.5 text-sm font-bold text-[#1a1407]">
-                <Medal className="size-4" /> {result.rank === 1 ? 'الأول على المرحلة' : `من الأوائل — الترتيب ${result.rank} على المرحلة`}
-              </div>
-            )}
-            {result.failed.length > 0 && (
-              <div className="mt-4 rounded-xl bg-white/60 px-4 py-3 text-start text-sm dark:bg-black/20">
-                <div className="mb-1 font-bold">{result.failedTitle}</div>
-                <ul className="list-disc space-y-0.5 ps-5">
-                  {result.failed.map((f) => (
-                    <li key={f}>{f}</li>
-                  ))}
-                </ul>
-              </div>
-            )}
-          </div>
-        </section>
 
         {/* المواد */}
         <div className={cx(twoCols && 'print-cols')}>

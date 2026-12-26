@@ -770,6 +770,16 @@
     --bad-soft: #fbe9e7;
     color: #16213a;
   }
+  /* على الشاشة تبدأ النتيجة بالحالة والتقدير؛ والوثيقة المطبوعة تبقى: الترويسة، بيانات الطالب، ثم الحالة */
+  .print-area.result-sheet {
+    display: flex;
+    flex-direction: column;
+  }
+  .result-sheet > header,
+  .result-sheet > .gold-rule,
+  .result-sheet > dl {
+    order: -1;
+  }
   .print-area tr,
   .print-area section,
   .print-area footer {
