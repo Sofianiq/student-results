@@ -1,33 +1,46 @@
-import { Award, BookOpenCheck, ChevronLeft, ClipboardList, EyeOff, KeyRound, Megaphone, Pin, Scale, Sparkles, X } from 'lucide-react'
-import { useEffect, useState } from 'react'
-import { InstallCard } from '../components/InstallCard'
-import { Credit, Ring, cx } from '../components/ui'
-import { SCOPE_LABEL, SHIFT_LABEL, annKey, fmtNum, itemKey, shortName, stageLabel, timeAgo, yearLabel } from '../lib/format'
-import { APPEAL_STATUS_TEXT, courseworkComplete, courseworkSummary, isPassing, latestPublished, recordedText, resultMessage, unseenAnswers } from '../lib/logic'
+import { ChevronDown, X } from 'lucide-react'
+import { useEffect, useRef, useState } from 'react'
+import { Frame, type Tab } from '../components/Frame'
+import { Arch } from '../components/Gate'
+import { InstallRow } from '../components/Install'
+import { Block, Button, Forward, IconButton, Row, Secret, Tag } from '../components/ui'
+import { useShared } from '../lib/context'
+import { annKey, firstName, stageLabel, timeAgo, yearLabel } from '../lib/format'
+import { APPEAL_STATUS_TEXT, latestPublished } from '../lib/logic'
 import type { Announcement, PortalData } from '../lib/types'
-import type { Tab } from '../App'
+import { freshOf, newsOf, thisYear } from '../lib/view'
 
 const HIDE_CODE_TIP = 'portal.tip.code'
-
-/** تحية حسب وقت اليوم */
-const greeting = (h = new Date().getHours()) => (h >= 4 && h < 12 ? 'صباح الخير' : h >= 12 && h < 17 ? 'أهلاً بك' : 'مساء الخير')
+const greeting = (h = new Date().getHours()) => (h >= 4 && h < 12 ? 'صباح الخير' : 'مساء الخير')
 
 export function Home({
   data,
   seen,
   markSeen,
-  syncedAt,
   go,
   openResult,
+  openCoursework,
 }: {
   data: PortalData
   seen: Set<string>
   markSeen: (k: string[]) => void
-  syncedAt: string | null
   go: (t: Tab) => void
   /** يفتح نتيجة سنة بعينها (موضعها في السجلات) */
   openResult: (index: number) => void
+  openCoursework: (index: number) => void
 }) {
+  const { hidden, syncedAt, loading, refresh } = useShared()
+  const rec = data.records[0]
+  const fresh = freshOf(data, seen)
+  const news = newsOf(data, seen, fresh)
+  const latest = latestPublished(data.records, seen)
+  const act = () => {
+    if (news.kind === 'withheld') openResult(0)
+    else if (news.kind === 'appeal') go('account')
+    else if (news.kind === 'coursework') openCoursework(fresh.coursework!.index)
+    else if (latest) openResult(latest.index)
+  }
+
   // الإعلانات الجديدة تبقى موسومة «جديد» طوال هذه الزيارة، ثم تُسجَّل مقروءة
   const [newAnn, setNewAnn] = useState<Set<string>>(() => new Set())
   useEffect(() => {
@@ -36,18 +49,7 @@ export function Home({
     setNewAnn((prev) => new Set([...prev, ...unseen.map((a) => a.id)]))
     markSeen(unseen.map(annKey))
   }, [data.announcements, seen, markSeen])
-  const rec = data.records[0]
-  // آخر نتيجة منشورة في أي عام، لا في العام الحالي وحده؛ ونتيجة عام سابق يُذكر معها عامها ومرحلتها
-  const latest = latestPublished(data.records, seen)
-  const result = latest?.item
-  const earlier = latest && latest.index > 0 && (
-    <>
-      {stageLabel(latest.rec.stage)} <span className="whitespace-nowrap">{yearLabel(latest.rec.year)}</span>
-    </>
-  )
-  const cw = [...rec.items].reverse().find((x) => x.kind === 'coursework')
-  const cwSum = cw && cw.kind === 'coursework' ? courseworkSummary(cw.data) : null
-  const msg = result ? resultMessage(result.data) : null
+
   const [tip, setTip] = useState(() => {
     try {
       return !data.account.code_changed && localStorage.getItem(HIDE_CODE_TIP) !== '1'
@@ -60,208 +62,152 @@ export function Home({
     try {
       localStorage.setItem(HIDE_CODE_TIP, '1')
     } catch {
-      /* ignore */
+      /* التخزين معطل */
     }
   }
-  const newCw = !!cw && !seen.has(itemKey(rec, cw))
-  const answers = unseenAnswers(data.appeals, seen)
 
   return (
-    <div className="space-y-3.5">
-      {/* التحية */}
-      <section className="hero rise rounded-3xl p-5">
-        <div className="relative">
-          <div className="text-sm text-white/75">{greeting()}،</div>
-          <h1 className="display text-3xl">{shortName(rec.full_name)}</h1>
-          <div className="mt-3 flex flex-wrap gap-1.5">
-            <span className="chip bg-white/12 text-white ring-1 ring-white/20">{rec.department}</span>
-            <span className="chip bg-white/12 text-white ring-1 ring-white/20">{stageLabel(rec.stage)}</span>
-            <span className="chip bg-white/12 text-white ring-1 ring-white/20">{SHIFT_LABEL[rec.shift]}</span>
-            <span className="chip tabular bg-gold/90 text-[#1a1407]">{yearLabel(rec.year)}</span>
-          </div>
-        </div>
-      </section>
+    <Frame
+      lit={news.kind === 'result' || news.kind === 'appeal' || news.kind === 'coursework'}
+      bar={
+        <>
+          <img src="./logo.png" alt="شعار كلية التقنيات الصحية والطبية" width={36} height={36} className="shrink-0 rounded-full" />
+          <p className="min-w-0 truncate">
+            {greeting()}، <b>{firstName(rec.full_name)}</b>
+          </p>
+        </>
+      }
+    >
+      <Arch heading eyebrow={news.eyebrow} headline={news.headline} meta={news.meta} data-news={news.kind}>
+        {news.action && (
+          <Button kind={news.kind === 'none' ? 'quiet' : 'primary'} className="mt-4 w-full" onClick={act}>
+            {news.action} <Forward />
+          </Button>
+        )}
+      </Arch>
 
-      {/* نتيجة محجوبة مؤقتاً */}
-      {rec.withheld && (
-        <button type="button" onClick={() => openResult(0)} className="card rise flex w-full items-center gap-4 p-5 text-start">
-          <div className="flex size-14 shrink-0 items-center justify-center rounded-2xl bg-warn-soft text-warn">
-            <EyeOff className="size-7" />
-          </div>
-          <div className="min-w-0 flex-1">
-            <div className="display text-xl">النتيجة محجوبة مؤقتاً</div>
-            <div className="text-sm text-muted">{rec.withheld_note || 'راجع اللجنة الامتحانية للاستفسار.'}</div>
-          </div>
-          <ChevronLeft className="size-5 shrink-0 text-faint" />
-        </button>
-      )}
+      <Block
+        data-block="year"
+        title={
+          <>
+            هذا العام <span className="light num">{yearLabel(rec.year)}</span>
+          </>
+        }
+        end={<span className="text-xs font-normal text-muted">{stageLabel(rec.stage)}</span>}
+      >
+        <ul className="rows">
+          {thisYear(rec, seen).map((r) => {
+            const isNew = r.id === 'coursework' && fresh.coursework?.index === 0 && news.kind !== 'coursework'
+            const value = (
+              <Secret hidden={hidden && r.secret} width={72}>
+                {r.value}
+              </Secret>
+            )
+            return r.open ? (
+              <Row
+                key={r.id}
+                title={
+                  <>
+                    {isNew && <Tag />}
+                    {r.label}
+                  </>
+                }
+                sub={value}
+                onClick={() => (r.id === 'coursework' ? openCoursework(0) : openResult(0))}
+              />
+            ) : (
+              <Row key={r.id} title={r.label} idle end={<small>{r.value}</small>} />
+            )
+          })}
+        </ul>
+      </Block>
 
-      {/* رد اللجنة على طلب إعادة النظر */}
-      {answers.length > 0 && (
-        <button type="button" onClick={() => go('account')} className="card rise flex w-full items-center gap-4 p-5 text-start" data-appeal-answer>
-          <div className="flex size-14 shrink-0 items-center justify-center rounded-2xl bg-gold-soft text-gold-text">
-            <Scale className="size-7" />
-          </div>
-          <div className="min-w-0 flex-1">
-            <div className="display text-xl">{answers.length === 1 ? 'ردّت اللجنة على طلبك' : `ردّت اللجنة على ${answers.length} من طلباتك`}</div>
-            <div className="truncate text-sm text-muted">
-              {answers[0].subject_name} — {APPEAL_STATUS_TEXT[answers[0].status]}
-            </div>
-          </div>
-          <ChevronLeft className="size-5 shrink-0 text-faint" />
-        </button>
-      )}
-
-      {/* أحدث نتيجة */}
-      {latest && result && msg && (
-        <button
-          type="button"
-          onClick={() => openResult(latest.index)}
-          data-latest-result
-          className={cx(
-            'rise relative block w-full overflow-hidden rounded-3xl p-5 text-start',
-            isPassing(result.data.status) ? 'shine border border-gold/50 bg-gradient-to-l from-gold-soft to-surface' : 'card',
-          )}
-        >
-          <div className="flex items-center gap-4">
-            <div className={cx('flex size-14 shrink-0 items-center justify-center rounded-2xl', isPassing(result.data.status) ? 'bg-gold text-[#1a1407]' : 'bg-navy-soft text-navy-text')}>
-              {isPassing(result.data.status) ? <Award className="size-7" /> : <BookOpenCheck className="size-7" />}
-            </div>
-            <div className="min-w-0 flex-1">
-              <div className="flex items-center gap-2 text-xs text-muted">
-                {result.term === 0 ? 'النتيجة السنوية' : `نتيجة ${SCOPE_LABEL[result.term]}`} · {timeAgo(result.published_at)}
-                {latest.fresh && <span className="chip bg-gold text-[#1a1407]">جديد</span>}
-              </div>
-              <div className={cx('display text-2xl', isPassing(result.data.status) ? 'text-gold-text' : 'text-ink')}>{msg.headline}</div>
-              {earlier && <div className="tabular text-sm font-semibold text-ink">{earlier}</div>}
-              <div className="text-sm text-muted">اضغط لعرض نتيجتك كاملة</div>
-            </div>
-            <ChevronLeft className="size-5 shrink-0 text-faint" />
-          </div>
-        </button>
-      )}
-
-      {/* لمحة سريعة */}
-      <div className="grid grid-cols-2 gap-3">
-        <button type="button" onClick={() => go('coursework')} className="card rise relative p-4 text-start">
-          {newCw && <span className="chip absolute top-3 bg-gold text-[#1a1407]" style={{ insetInlineEnd: 12 }}>جديد</span>}
-          <div className="mb-3 flex size-10 items-center justify-center rounded-xl bg-navy-soft text-navy-text">
-            <ClipboardList className="size-5" />
-          </div>
-          <div className="font-bold">السعي الفصلي</div>
-          {cwSum && !courseworkComplete(cwSum) ? (
-            <div className="tabular mt-1 text-sm text-muted">{recordedText(cwSum)}</div>
-          ) : cwSum ? (
-            <div className="mt-2 flex items-center gap-2.5">
-              <Ring value={cwSum.sum} max={cwSum.max} size={46} stroke={5}>
-                <span className="tabular text-[11px] font-bold">{cwSum.ratio == null ? '—' : `${Math.round(cwSum.ratio * 100)}%`}</span>
-              </Ring>
-              <div className="text-xs leading-relaxed text-muted">
-                <div className="tabular font-semibold text-ink">
-                  {fmtNum(cwSum.sum)} من {cwSum.max}
-                </div>
-                {cwSum.recorded} من {cwSum.count} مواد
-              </div>
-            </div>
-          ) : (
-            <div className="mt-1 text-sm text-muted">لم يُنشر بعد</div>
-          )}
-        </button>
-        <button type="button" onClick={() => openResult(latest && !rec.withheld ? latest.index : 0)} className="card rise relative p-4 text-start" data-results-tile>
-          <div className="mb-3 flex size-10 items-center justify-center rounded-xl bg-gold-soft text-gold-text">
-            <Award className="size-5" />
-          </div>
-          <div className="font-bold">النتائج</div>
-          {result && !rec.withheld ? (
-            <div className="mt-2 text-xs leading-relaxed text-muted">
-              <div className="text-sm font-bold text-ink">{result.data.statusText}</div>
-              {result.data.overallLabel && (
-                <div>
-                  التقدير العام: <b className="text-gold-text">{result.data.overallLabel}</b>
-                </div>
-              )}
-              {earlier && <div className="tabular">{earlier}</div>}
-            </div>
-          ) : (
-            <div className="mt-1 text-sm text-muted">{rec.withheld ? 'محجوبة مؤقتاً' : 'لم تُعلن بعد'}</div>
-          )}
-        </button>
-      </div>
-
-      {/* رسالة اللجنة */}
-      {data.notice && (
-        <div className="rise flex items-start gap-3 rounded-2xl border border-gold/40 bg-gold-soft px-4 py-3.5 text-sm leading-relaxed text-gold-text">
-          <Sparkles className="mt-0.5 size-5 shrink-0" />
-          <p className="whitespace-pre-line">{data.notice}</p>
-        </div>
-      )}
-
-      {/* اقتراح تغيير الرمز */}
-      {tip && (
-        <div className="card rise relative flex items-start gap-3 p-4">
-          <button type="button" onClick={hideTip} className="absolute top-3 flex size-8 items-center justify-center rounded-full text-faint" style={{ insetInlineEnd: 12 }} aria-label="إغلاق">
-            <X className="size-4" />
-          </button>
-          <div className="flex size-11 shrink-0 items-center justify-center rounded-2xl bg-navy-soft text-navy-text">
-            <KeyRound className="size-5" />
-          </div>
-          <div className="min-w-0 flex-1 pe-6">
-            <div className="font-bold">اجعل رمزك السري خاصاً بك</div>
-            <p className="mt-0.5 text-sm text-muted">ما زلت تستخدم الرمز المطبوع في البطاقة. يمكنك تغييره متى شئت.</p>
-            <button type="button" className="btn-soft mt-3" onClick={() => go('account')}>
-              تغيير الرمز السري
-            </button>
-          </div>
-        </div>
-      )}
-
-      {/* الإعلانات */}
-      {data.announcements.length > 0 && (
-        <section>
-          <h2 className="mb-2 flex items-center gap-2 px-1 font-bold">
-            <Megaphone className="size-4.5 text-gold" /> الإعلانات
-          </h2>
-          <ul className="space-y-2.5">
-            {data.announcements.map((a) => (
-              <AnnouncementCard key={a.id} a={a} fresh={newAnn.has(a.id)} />
+      {/* رد اللجنة على طلب، حين يسبقه في القوس ما هو أهم */}
+      {fresh.answers.length > 0 && news.kind !== 'appeal' && (
+        <Block title="طلبات إعادة النظر">
+          <ul className="rows">
+            {fresh.answers.map((a) => (
+              <Row
+                key={a.id}
+                name="answer"
+                title={
+                  <>
+                    <Tag>رد جديد</Tag>
+                    {a.subject_name}
+                  </>
+                }
+                sub={APPEAL_STATUS_TEXT[a.status]}
+                onClick={() => go('account')}
+              />
             ))}
           </ul>
-        </section>
+        </Block>
       )}
 
-      <InstallCard />
-      {syncedAt && <p className="pt-2 text-center text-[11px] text-faint">آخر تحديث للبيانات: {timeAgo(syncedAt)}</p>}
-      <Credit className="pt-2" />
-    </div>
+      {(data.announcements.length > 0 || data.notice) && (
+        <Block title="الإعلانات" data-block="announcements">
+          {data.notice && <p className="pb-3 whitespace-pre-line text-muted">{data.notice}</p>}
+          <ul className="rows">
+            {data.announcements.map((a) => (
+              <AnnouncementRow key={a.id} a={a} fresh={newAnn.has(a.id)} />
+            ))}
+          </ul>
+        </Block>
+      )}
+
+      <div className="px-4 pt-5 empty:hidden">
+        <ul className="rows">
+          {tip && (
+            <li className="flex items-center gap-1">
+              <button type="button" className="row" onClick={() => go('account')}>
+                <span className="grow">
+                  تغيير الرمز السري
+                  <small>الرمز الحالي هو المطبوع في البطاقة</small>
+                </span>
+              </button>
+              <IconButton label="إخفاء هذا التذكير" onClick={hideTip}>
+                <X className="size-5" aria-hidden />
+              </IconButton>
+            </li>
+          )}
+          <InstallRow dismissible />
+        </ul>
+      </div>
+
+      <p className="flex flex-wrap items-center justify-center gap-x-1 px-4 pt-4 text-xs text-muted">
+        <span className="num">آخر تحديث: {syncedAt ? timeAgo(syncedAt) : 'لم يكتمل بعد'}</span>
+        <Button kind="text" className="text-xs" onClick={refresh} disabled={loading}>
+          {loading ? 'جارٍ التحديث' : 'تحديث'}
+        </Button>
+      </p>
+    </Frame>
   )
 }
 
-const LEVEL: Record<Announcement['level'], { bar: string; chip: string; label: string }> = {
-  urgent: { bar: 'bg-bad', chip: 'bg-bad-soft text-bad', label: 'عاجل' },
-  important: { bar: 'bg-gold', chip: 'bg-gold-soft text-gold-text', label: 'مهم' },
-  info: { bar: 'bg-line-strong', chip: 'bg-surface-2 text-muted', label: '' },
-}
+const LEVEL: Record<Announcement['level'], string> = { urgent: 'عاجل · ', important: 'مهم · ', info: '' }
 
-function AnnouncementCard({ a, fresh }: { a: Announcement; fresh?: boolean }) {
+function AnnouncementRow({ a, fresh }: { a: Announcement; fresh: boolean }) {
+  // المهم والمثبّت مفتوحان من البداية
   const [open, setOpen] = useState(a.pinned || a.level !== 'info')
-  const lv = LEVEL[a.level]
+  const id = useRef(`ann-${a.id}`).current
   return (
-    <li className="card rise relative overflow-hidden">
-      <span className={cx('absolute inset-y-0 w-1', lv.bar)} style={{ insetInlineStart: 0 }} />
-      <button type="button" className="block w-full px-4 py-3.5 ps-5 text-start" onClick={() => setOpen((v) => !v)} aria-expanded={open}>
-        <div className="flex flex-wrap items-center gap-2">
-          {a.pinned && <Pin className="size-3.5 text-gold" />}
-          {fresh && <span className="chip bg-navy text-white dark:bg-gold dark:text-[#1a1407]">جديد</span>}
-          {lv.label && <span className={cx('chip', lv.chip)}>{lv.label}</span>}
-          <span className="font-bold">{a.title}</span>
-        </div>
-        <div className="mt-0.5 text-xs text-muted">
-          {timeAgo(a.created_at)}
-          {a.department ? ` · ${a.department}` : ' · الكلية'}
-          {a.created_by_name ? ` · ${a.created_by_name}` : ''}
-        </div>
-        {open && a.body && <p className="mt-2 text-sm leading-relaxed whitespace-pre-line text-ink">{a.body}</p>}
-      </button>
-    </li>
+    <Row
+      title={
+        <>
+          {fresh && <Tag />}
+          {a.title}
+        </>
+      }
+      sub={`${LEVEL[a.level]}${timeAgo(a.created_at)} · ${a.department ?? 'الكلية'}`}
+      end={<ChevronDown className={open ? 'size-[22px] rotate-180 text-edge' : 'size-[22px] text-edge'} aria-hidden />}
+      expanded={open}
+      onClick={() => setOpen(!open)}
+    >
+      {open && a.body && (
+        <p id={id} className="pb-4 whitespace-pre-line text-muted">
+          {a.body}
+        </p>
+      )}
+    </Row>
   )
 }

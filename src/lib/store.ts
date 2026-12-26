@@ -1,8 +1,7 @@
 // حالة الجلسة: رمز الجلسة وآخر نسخة من البيانات تُحفظان في الجهاز ليفتح التطبيق فوراً ويعمل دون اتصال
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { api, type AppealResult } from './api'
-import { annKey, itemKey } from './format'
-import { appealKey } from './logic'
+import { seenOnFirstVisit } from './logic'
 import type { ApiResult, NewAppeal, PortalData } from './types'
 
 const TOKEN = 'portal.token'
@@ -115,13 +114,8 @@ export function useSession(): Session {
     async (login: string, code: string): Promise<ApiResult> => {
       const r = await api.login(login, code)
       if (r.ok) {
-        // أول دخول على هذا الجهاز: ما نُشر سابقاً لا يُعد «جديداً»
         if (!read(SEEN)) {
-          const keys = [
-            ...r.data.records.flatMap((rec) => rec.items.map((it) => itemKey(rec, it))),
-            ...r.data.announcements.map(annKey),
-            ...(r.data.appeals ?? []).map(appealKey),
-          ]
+          const keys = seenOnFirstVisit(r.data)
           write(SEEN, JSON.stringify(keys))
           setSeen(new Set(keys))
         }

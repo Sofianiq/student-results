@@ -1,0 +1,53 @@
+@layer base {
+  html {
+    background: var(--field);
+    -webkit-text-size-adjust: 100%;
+    -webkit-tap-highlight-color: transparent;
+  }
+  body {
+    margin: 0;
+    color: var(--ink);
+    font-family: var(--font-sans);
+    font-size: var(--text-base);
+    line-height: var(--text-base--line-height);
+    -webkit-font-smoothing: antialiased;
+    /* السحب للتحديث من التطبيق نفسه (usePull) لا من المتصفح */
+    overscroll-behavior-y: none;
+  }
+  button {
+    color: inherit;
+    font: inherit;
+    text-align: start;
+    cursor: pointer;
+  }
+  button:disabled {
+    cursor: not-allowed;
+  }
+  :is(:focus-visible, [data-state='focus']) {
+    outline: 3px solid var(--ink);
+    outline-offset: 2px;
+  }
+  .bar :focus-visible {
+    outline-color: var(--on-field);
+  }
+  /* الأسهم وأيقونتا الدخول والخروج تتبع اتجاه القراءة. الساعة وعلامة الصح لا تُعكسان */
+  [dir='rtl'] .flip {
+    transform: scaleX(-1);
+  }
+}
+
+/* أرقام بعرض واحد في الأعمدة والتواريخ */
+.num {
+  font-variant-numeric: tabular-nums;
+}
+.sr {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+.print-only {
+  display: none;
+}

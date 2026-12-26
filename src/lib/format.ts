@@ -1,13 +1,38 @@
 import type { Scope, Shift, StudentRecord } from './types'
 
+/** مسافة لا ينكسر السطر عندها */
+const NB = '\u00a0'
+
+/** صيغ المعدود: مفرد، مثنى، جمع (3–10)، تمييز (11 فأكثر) */
+type Noun = readonly [one: string, two: string, few: string, many: string]
+/** العدد مع المعدود في كل التطبيق: وحدة واحدة، وحدتان، 3 وحدات، 11 وحدة */
+export const counted = (n: number, [one, two, few, many]: Noun) => (n === 1 ? one : n === 2 ? two : `${n}${NB}${n >= 3 && n <= 10 ? few : many}`)
+export const NOUN = {
+  unit: ['وحدة واحدة', 'وحدتان', 'وحدات', 'وحدة'],
+  subject: ['مادة واحدة', 'مادتان', 'مواد', 'مادة'],
+  /** بعد «من» و«في» */
+  ofSubjects: ['مادة واحدة', 'مادتين', 'مواد', 'مادة'],
+  request: ['طلب واحد', 'طلبين', 'طلبات', 'طلباً'],
+  minute: ['دقيقة', 'دقيقتين', 'دقائق', 'دقيقة'],
+  hour: ['ساعة', 'ساعتين', 'ساعات', 'ساعة'],
+  day: ['يوم', 'يومين', 'أيام', 'يوماً'],
+} as const satisfies Record<string, Noun>
+
+/** «الكيمياء السريرية 2»: لا ينفرد رقم المادة في سطر */
+export const keepNumber = (name: string) => name.replace(/\s+(\d+)$/, `${NB}$1`)
+
 const STAGES = ['الأولى', 'الثانية', 'الثالثة', 'الرابعة', 'الخامسة', 'السادسة']
-export const stageLabel = (n: number) => `المرحلة ${STAGES[n - 1] ?? n}`
+export const stageLabel = (n: number) => `المرحلة${NB}${STAGES[n - 1] ?? n}`
 export const SHIFT_LABEL: Record<Shift, string> = { morning: 'الدراسة الصباحية', evening: 'الدراسة المسائية' }
 export const SCOPE_LABEL: Record<Scope, string> = { 1: 'الفصل الأول', 2: 'الفصل الثاني', 0: 'النتيجة السنوية' }
-export const yearLabel = (y: string) => y.replace('-', ' – ')
+export const yearLabel = (y: string) => y.replace('-', `${NB}–${NB}`)
 
-/** الاسم المختصر للتحية: أول اسمين */
-export const shortName = (full: string) => full.trim().split(/\s+/).slice(0, 2).join(' ')
+const COMPOUND = /^(عبد|أبو|ابو|أم|ام|بنت|زين|نور|سيف|ضياء|شمس|عز|صلاح|علاء|بهاء|حسام|تقي|محيي|نجم|كمال|جمال)$/
+/** اسم التحية: الاسم الأول، والمركّب كاملاً («عبد الرحمن»، «نور الهدى») */
+export function firstName(full: string): string {
+  const [a, b] = full.trim().split(/\s+/)
+  return b && COMPOUND.test(a) && (b.startsWith('ال') || a === 'عبد') ? `${a}${NB}${b}` : a
+}
 
 export function fmtNum(n: number | null | undefined): string {
   if (n == null || Number.isNaN(n)) return '—'
@@ -24,23 +49,18 @@ export function timeAgo(iso: string, now = Date.now()): string {
   const s = Math.max(0, Math.round((now - new Date(iso).getTime()) / 1000))
   if (s < 90) return 'قبل قليل'
   const m = Math.round(s / 60)
-  if (m < 60) return m === 2 ? 'منذ دقيقتين' : `منذ ${counted(m, 'دقائق', 'دقيقة')}`
+  if (m < 60) return `منذ ${counted(m, NOUN.minute)}`
   const h = Math.round(m / 60)
-  if (h < 24) return h === 1 ? 'منذ ساعة' : h === 2 ? 'منذ ساعتين' : `منذ ${counted(h, 'ساعات', 'ساعة')}`
+  if (h < 24) return `منذ ${counted(h, NOUN.hour)}`
   const d = Math.round(h / 24)
-  if (d < 30) return d === 1 ? 'أمس' : d === 2 ? 'منذ يومين' : `منذ ${counted(d, 'أيام', 'يوماً')}`
+  if (d < 30) return d === 1 ? 'أمس' : `منذ ${counted(d, NOUN.day)}`
   return fmtDate(iso)
 }
-
-/** العدد مع المعدود بالعربية: 3–10 جمع (5 دقائق)، 11 فأكثر مفرد (15 دقيقة) */
-const counted = (n: number, plural: string, single: string) => `${n} ${n >= 3 && n <= 10 ? plural : single}`
 
 /** أرقام عربية/فارسية ← لاتينية (لحقول الدخول) */
 export const latinDigits = (s: string) => s.replace(/[٠-٩]/g, (d) => String('٠١٢٣٤٥٦٧٨٩'.indexOf(d))).replace(/[۰-۹]/g, (d) => String('۰۱۲۳۴۵۶۷۸۹'.indexOf(d)))
 
 export const formatCode = (code: string) => code.replace(/(.{4})(?=.)/g, '$1-')
-
-export const recordTitle = (r: StudentRecord) => `${r.department} — ${stageLabel(r.stage)}`
 
 /** مفتاح فريد لعنصر منشور (لمعرفة الجديد الذي لم يره الطالب بعد) */
 export const itemKey = (r: StudentRecord, it: { term: number; kind: string; published_at: string }) => `${r.student_id}|${it.kind}|${it.term}|${it.published_at}`

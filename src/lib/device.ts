@@ -1,25 +1,68 @@
-// خصائص الجهاز: الوضع الليلي وتثبيت التطبيق على الشاشة الرئيسية
+// خصائص الجهاز: المظهر، وإخفاء الدرجات، وتثبيت التطبيق على الشاشة الرئيسية
 import { useCallback, useEffect, useState } from 'react'
 
 const THEME = 'portal.theme'
+export type ThemeChoice = 'auto' | 'light' | 'dark'
+/** لون شريط النظام: لون الحقل في كل وضع (الرمز ‎--field في tokens.css) */
+const FIELD = { light: '#064a33', dark: '#04100b' }
 
+const readTheme = (): ThemeChoice => {
+  try {
+    const t = localStorage.getItem(THEME)
+    return t === 'light' || t === 'dark' ? t : 'auto'
+  } catch {
+    return 'auto'
+  }
+}
+
+/** المظهر: تلقائي (يتبع الجهاز، ويتغير معه والتطبيق مفتوح)، أو فاتح، أو داكن */
 export function useTheme() {
-  const [dark, setDark] = useState(() => document.documentElement.classList.contains('dark'))
+  const [theme, setTheme] = useState<ThemeChoice>(readTheme)
   useEffect(() => {
-    document.documentElement.classList.toggle('dark', dark)
-    document.querySelector('meta[name="theme-color"]')?.setAttribute('content', dark ? '#0b1322' : '#14284b')
-  }, [dark])
+    const system = window.matchMedia('(prefers-color-scheme: dark)')
+    const apply = () => {
+      const dark = theme === 'dark' || (theme === 'auto' && system.matches)
+      document.documentElement.classList.toggle('dark', dark)
+      document.querySelector('meta[name="theme-color"]')?.setAttribute('content', dark ? FIELD.dark : FIELD.light)
+    }
+    apply()
+    system.addEventListener('change', apply)
+    return () => system.removeEventListener('change', apply)
+  }, [theme])
+  const choose = useCallback((t: ThemeChoice) => {
+    setTheme(t)
+    try {
+      if (t === 'auto') localStorage.removeItem(THEME)
+      else localStorage.setItem(THEME, t)
+    } catch {
+      /* التخزين معطل */
+    }
+  }, [])
+  return { theme, choose }
+}
+
+const HIDDEN = 'portal.hidden'
+/** إخفاء الدرجات والحالة: يبقى على هذا الجهاز حتى يُظهرها الطالب */
+export function useHidden() {
+  const [hidden, setHidden] = useState(() => {
+    try {
+      return localStorage.getItem(HIDDEN) === '1'
+    } catch {
+      return false
+    }
+  })
   const toggle = useCallback(() => {
-    setDark((d) => {
+    setHidden((h) => {
       try {
-        localStorage.setItem(THEME, d ? 'light' : 'dark')
+        if (h) localStorage.removeItem(HIDDEN)
+        else localStorage.setItem(HIDDEN, '1')
       } catch {
-        /* ignore */
+        /* التخزين معطل */
       }
-      return !d
+      return !h
     })
   }, [])
-  return { dark, toggle }
+  return { hidden, toggle }
 }
 
 interface InstallEvent extends Event {

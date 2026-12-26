@@ -1,0 +1,275 @@
+/* وثائق PDF: صفحة A4 عمودية واحدة. بقياسات الورق (مم ونقطة)، ولا تتبع الوضع الداكن. */
+@media print {
+  @page {
+    size: A4 portrait;
+    margin: 13mm 14mm;
+  }
+  html,
+  body {
+    background: #fff !important;
+  }
+  .app,
+  .no-print {
+    display: none !important;
+  }
+  .print-only {
+    display: block !important;
+  }
+  .doc {
+    --d-ink: #16181c;
+    --d-muted: #50555d;
+    --d-hair: #c9c9c6;
+    --d-field: #064a33;
+    --d-warn: #94420a;
+    --d-bad: #a11d1a;
+    color: var(--d-ink);
+    font-size: 11pt;
+    line-height: 1.45;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+  /* لون لكل فصل كما في النتيجة الرسمية: الأول أخضر والثاني كحلي */
+  .doc [data-term='1'] {
+    --term: #0c4a34;
+    --tint: #dfece4;
+  }
+  .doc [data-term='2'] {
+    --term: #1d3d6b;
+    --tint: #dfe8f4;
+  }
+  .doc small,
+  .doc dt {
+    color: var(--d-muted);
+    font-size: 8.8pt;
+  }
+  .doc-head {
+    display: flex;
+    align-items: center;
+    gap: 5mm;
+    padding-bottom: 4mm;
+    border-bottom: 1.1mm solid var(--d-field);
+  }
+  .doc-head > img {
+    width: 22mm;
+    height: 22mm;
+  }
+  .doc-org {
+    display: flex;
+    flex-direction: column;
+    color: var(--d-muted);
+    font-size: 10pt;
+  }
+  .doc-org b {
+    color: var(--d-ink);
+    font-size: 16pt;
+    line-height: 1.35;
+  }
+  .doc-head dl {
+    margin-inline-start: auto;
+    font-size: 9pt;
+  }
+  .doc-head dl > div {
+    display: flex;
+    justify-content: flex-end;
+    gap: 2mm;
+  }
+  .doc-head dd {
+    font-weight: 700;
+  }
+  .doc-copy {
+    margin-top: 1mm;
+    padding: 0.4mm 3mm;
+    border: 0.35mm solid var(--d-ink);
+    border-radius: 1mm;
+  }
+  .doc-title {
+    padding-top: 4mm;
+    text-align: center;
+  }
+  .doc-title h1 {
+    font-size: 14pt;
+    font-weight: 700;
+  }
+  .doc-title p {
+    color: var(--d-muted);
+    font-size: 10.5pt;
+  }
+  .doc-top {
+    display: grid;
+    gap: 8mm;
+    padding: 4mm 0 5mm;
+  }
+  .doc-top[data-panel='true'] {
+    grid-template-columns: minmax(0, 1fr) 66mm;
+  }
+  .doc-name {
+    font-size: 17pt;
+    font-weight: 700;
+    line-height: 1.4;
+  }
+  .doc-top dl {
+    display: flex;
+    gap: 9mm;
+    padding-top: 2.5mm;
+  }
+  .doc-top dd {
+    font-weight: 700;
+  }
+  .doc-panel {
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    min-height: 32mm;
+    padding: 3mm 5mm;
+    background: var(--d-field);
+    color: #fff;
+    font-size: 10pt;
+  }
+  .doc-panel > p {
+    font-family: var(--font-status);
+    font-size: 34pt;
+    font-weight: 700;
+    line-height: 1.12;
+  }
+  .doc-panel > p.is-long {
+    font-size: 20pt;
+    line-height: 1.5;
+  }
+  .doc-panel > p small {
+    color: inherit;
+    font-size: 19pt;
+  }
+  .doc-panel > span:last-child {
+    display: flex;
+    justify-content: space-between;
+    gap: 2mm;
+    padding-top: 1mm;
+  }
+  .doc-panel b {
+    font-weight: 700;
+  }
+  .doc-panel i {
+    margin-inline-start: auto;
+    font-style: normal;
+  }
+  /* غير المحسومة ليست نتيجة: إطار بلا لون مصمت */
+  .doc-panel[data-open='true'] {
+    border: 0.4mm dashed var(--d-muted);
+    background: #fff;
+    color: var(--d-ink);
+  }
+  .doc-columns {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8mm;
+  }
+  .doc-columns h2 {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    padding: 1.2mm 2mm;
+    border-bottom: 0.5mm solid var(--term);
+    background: var(--tint);
+    color: var(--term);
+    font-size: 12pt;
+    font-weight: 700;
+  }
+  .doc-columns h2 span {
+    font-size: 9.5pt;
+    font-weight: 400;
+  }
+  .doc-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 3mm;
+    padding: calc(1.5mm * var(--k)) 2mm;
+    border-bottom: 0.2mm solid var(--d-hair);
+    font-size: calc(10.6pt * var(--k));
+    line-height: 1.35;
+  }
+  .doc-row > :last-child {
+    flex: none;
+    text-align: end;
+  }
+  .doc-row small {
+    display: block;
+    font-size: calc(8.4pt * var(--k));
+  }
+  .doc-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: calc(11pt * var(--k));
+  }
+  .doc-table th {
+    padding: 1.4mm 2mm;
+    border-bottom: 0.5mm solid var(--term);
+    background: var(--tint);
+    color: var(--term);
+    font-size: 10pt;
+    font-weight: 700;
+  }
+  .doc-table :is(th, td) {
+    text-align: center;
+  }
+  .doc-table :is(th, td):nth-child(2) {
+    text-align: start;
+  }
+  .doc-table td {
+    padding: calc(1.9mm * var(--k)) 2mm;
+    border-bottom: 0.2mm solid var(--d-hair);
+  }
+  .doc-table .doc-sum td {
+    border-bottom: 0.5mm solid var(--term);
+    font-weight: 700;
+    text-align: start;
+  }
+  .doc-table .doc-sum td.num {
+    text-align: center;
+  }
+  .doc [data-tone='muted'] {
+    color: var(--d-muted);
+  }
+  .doc-row[data-tone='carry'] :is(b, small),
+  .doc-table [data-tone='carry'] td:nth-child(n + 4) {
+    color: var(--d-warn);
+    font-weight: 700;
+  }
+  .doc-row[data-tone='fail'] :is(b, small),
+  .doc-table [data-tone='fail'] td:nth-child(n + 4) {
+    color: var(--d-bad);
+    font-weight: 700;
+  }
+  .doc-notes {
+    padding-top: 4mm;
+    font-size: 10pt;
+  }
+  .doc-foot {
+    display: flex;
+    align-items: center;
+    gap: 5mm;
+    padding-top: 5mm;
+    color: var(--d-muted);
+    font-size: 9.5pt;
+    break-inside: avoid;
+  }
+  .doc-foot > img {
+    width: 30mm;
+    height: 30mm;
+    transform: rotate(-7deg);
+  }
+  .doc-foot b {
+    display: block;
+    color: var(--d-ink);
+  }
+  .doc-qr {
+    margin-inline-start: auto;
+    text-align: center;
+    font-size: 8.5pt;
+  }
+  .doc-qr svg {
+    display: block;
+    width: 24mm;
+    height: 24mm;
+  }
+}

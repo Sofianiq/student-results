@@ -1,0 +1,131 @@
+/* الرموز: المصدر الوحيد لكل لون ومقاس ومسافة واستدارة ومدة. قواعد استعمالها في DESIGN.md.
+   لا يُكتب لون ولا مقاس داخل الشاشات: تُؤخذ من هنا، أو من أصناف Tailwind المبنية عليها. */
+:root {
+  color-scheme: light;
+
+  /* الحقل: لون الهوية. لكلية أخرى يتغير هذا السطر وما تحته حتى «الصفحة» */
+  --field: #064a33;
+  --on-field: #ffffff;
+  --on-field-soft: #c2dacf;
+  --leaf: #0a5a40;
+  --action: #064a33;
+  --on-action: #ffffff;
+  --selected: #064a33;
+
+  /* الصفحة: محايدات دافئة */
+  --page: #f7f5ee;
+  --raised: #fffefa;
+  --ink: #12241c;
+  --muted: #4f6057;
+  --line: #dcdacd; /* فاصل بين الصفوف: زينة */
+  --edge: #76806f; /* حد عنصر تفاعلي: 3:1 على الأقل */
+
+  /* السراج: الذهبي، مرة واحدة في الشاشة، وحافةً للقوس وحدها */
+  --light: #e0ae38;
+  --rim: transparent; /* حافة القوس غير المضاء: في الوضع الداكن وحده، فالحقل والصفحة فيه متقاربان */
+
+  /* الدلالة: دائماً مع كلمة أو أيقونة. النجاح أزرق حتى لا يختلط بأخضر الهوية */
+  --ok: #1b5ea8;
+  --warn: #a03f00;
+  --bad: #9c2f22;
+
+  --shade: rgb(8 18 13 / 0.56);
+}
+
+.dark {
+  color-scheme: dark;
+
+  --field: #04100b;
+  --on-field-soft: #a9beb3;
+  --leaf: #0b3a2a;
+  --action: #cfe8dc;
+  --on-action: #0a2b1f;
+  --selected: #bfe3d2;
+
+  /* السطح الأعلى أفتح من الذي تحته دائماً: الحقل ثم الصفحة ثم النافذة */
+  --page: #10211a;
+  --raised: #1a3027;
+  --ink: #eaf3ee;
+  --muted: #a6b8ae;
+  --line: #263b31;
+  --edge: #6f8a7d;
+
+  --light: #e6b94a;
+  --rim: #3d594c;
+
+  --ok: #8fc0f5;
+  --warn: #ff9f73;
+  --bad: #f29a8d;
+
+  --shade: rgb(0 0 0 / 0.62);
+}
+
+:root {
+  /* عمود التطبيق: ملء الهاتف، وعمود في الوسط على الشاشات العريضة */
+  --column: 640px;
+  --w: min(100vw, var(--column));
+  --gutter: 16px;
+
+  /* القوس: ارتفاع الذروة يتبع العرض (84 على 360) */
+  --peak: clamp(76px, calc(var(--w) * 0.2334), 132px);
+
+  /* الحركة: على transform وopacity وحدهما */
+  --fast: 160ms;
+  --mid: 220ms;
+  --open: 560ms; /* انفتاح البوابة عن نتيجة جديدة */
+  --glide: cubic-bezier(0.65, 0, 0.2, 1);
+
+  --bar: 56px;
+  --tabs: 64px;
+  --touch: 48px;
+  --safe-top: env(safe-area-inset-top, 0px);
+  --safe-bottom: env(safe-area-inset-bottom, 0px);
+}
+
+/* أصناف Tailwind محصورة بالرموز: لا لون ولا مقاس من خارجها */
+@theme inline {
+  --color-*: initial;
+  --color-field: var(--field);
+  --color-on-field: var(--on-field);
+  --color-page: var(--page);
+  --color-raised: var(--raised);
+  --color-ink: var(--ink);
+  --color-muted: var(--muted);
+  --color-line: var(--line);
+  --color-edge: var(--edge);
+  --color-ok: var(--ok);
+  --color-warn: var(--warn);
+  --color-bad: var(--bad);
+
+  --font-*: initial;
+  --font-sans: 'IBM Plex Sans Arabic', system-ui, 'Segoe UI', Tahoma, sans-serif;
+  /* النسخي في موضعين: اسم التطبيق في الدخول، وحالة الطالب في النتيجة */
+  --font-status: 'Markazi Text', 'IBM Plex Sans Arabic', serif;
+
+  /* ستة مقاسات، بوحدة rem فتكبر مع إعداد الخط في الجهاز */
+  --text-*: initial;
+  --text-xs: 0.8125rem; /* 13: التسميات والبيانات الثانوية */
+  --text-xs--line-height: 1.55;
+  --text-base: 1rem; /* 16: النص */
+  --text-base--line-height: 1.6;
+  --text-md: 1.125rem; /* 18: عناوين الأقسام والقيم */
+  --text-md--line-height: 1.5;
+  --text-lg: 1.75rem; /* 28: ما يقوله القوس */
+  --text-lg--line-height: 1.35;
+  --text-xl: 2.5rem; /* 40: اسم التطبيق وتكملة الحالة */
+  --text-xl--line-height: 1.15;
+  --text-status: min(6.5rem, calc(var(--w) * 0.289)); /* 104: كلمة الحالة، ولا تتجاوز عرض الهاتف مهما كبر الخط */
+  --text-status--line-height: 1.06;
+
+  --font-weight-*: initial;
+  --font-weight-normal: 400;
+  --font-weight-medium: 500;
+  --font-weight-bold: 700;
+
+  --radius-*: initial;
+  --radius-sm: 4px; /* قناع الإخفاء */
+  --radius-md: 12px; /* الأزرار والحقول */
+  --radius-lg: 20px; /* النافذة السفلية */
+
+  --spacing: 4px;
+}
