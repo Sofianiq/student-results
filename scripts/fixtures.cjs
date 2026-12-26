@@ -47,4 +47,4 @@ async function serve(ctx) {
   return net
 }
 
-module.exports = { DB, keys, serve }
+module.exports = { DB, keys, serve, record, coursework }

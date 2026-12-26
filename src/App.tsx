@@ -7,8 +7,8 @@ import { SharedContext, type Shared } from './lib/context'
 import { useHidden, useTheme } from './lib/device'
 import { latestPublished, latestResult, parseLoginHash } from './lib/logic'
 import { useSession } from './lib/store'
-import type { Scope } from './lib/types'
-import { freshOf } from './lib/view'
+import type { Scope, Term } from './lib/types'
+import { freshOf, latestCoursework } from './lib/view'
 import { Account } from './views/Account'
 import { Coursework } from './views/Coursework'
 import { Home } from './views/Home'
@@ -28,9 +28,10 @@ export default function App() {
   const hide = useHidden()
   const hash = useSyncExternalStore(subscribeHash, () => window.location.hash)
   const tab = tabOf(hash)
-  const [index, setIndex] = useState(0)
-  // عام النتائج مستقل عن عام السعي: فتح نتيجة عام سابق لا ينقل شاشة السعي إليه. null = آخر نتيجة منشورة
-  const [result, setResult] = useState<{ index: number; scope: Scope } | null>(null)
+  // ما يقرؤه الطالب في السعي وفي النتائج: كل منهما مستقل عن الآخر. null = آخر ما نُشر.
+  // السجل برقمه لا بموضعه: قد يُضاف عام جديد في أول السجلات وهو يقرأ
+  const [course, setCourse] = useState<{ id: string; term: Term } | null>(null)
+  const [result, setResult] = useState<{ id: string; scope: Scope } | null>(null)
 
   const go = useCallback((t: Tab) => {
     window.location.hash = `#/${t}`
@@ -38,27 +39,28 @@ export default function App() {
   }, [])
 
   const records = s.data?.records ?? NO_RECORDS
-  const safeIndex = index < records.length ? index : 0
+  const at = (id: string | null | undefined) => records.findIndex((r) => r.student_id === id)
   const latest = latestPublished(records, s.seen)
   // النتيجة المحجوبة للعام الحالي تتقدم على نتيجة قديمة سبق أن اطّلع عليها الطالب
   const firstResult = !latest || (records[0].withheld && !latest.fresh) ? 0 : latest.index
   const lastScope = (i: number): Scope => (records[i] ? (latestResult(records[i])?.term ?? 0) : 0)
-  const shown = result && result.index < records.length ? result : { index: firstResult, scope: lastScope(firstResult) }
-  // تثبت النتيجة عند فتحها: بعد الاطلاع عليها، أو بعد تحديث، قد تصبح «آخر نتيجة» غيرها، فلا يتبدل ما يقرؤه الطالب
+  const lastTerm = (i: number): Term => (records[i] && latestCoursework(records[i])?.term) || 1
+  const shown = result && at(result.id) >= 0 ? result : { id: records[firstResult]?.student_id, scope: lastScope(firstResult) }
+  const reading = course && at(course.id) >= 0 ? course : { id: records[0]?.student_id, term: lastTerm(0) }
+  // يثبت المعروض عند فتحه: بعد الاطلاع عليه، أو بعد تحديث، قد يصبح «آخر ما نُشر» غيره، فلا يتبدل ما يقرؤه الطالب
   useEffect(() => {
-    if (tab === 'results' && records.length && result !== shown) setResult(shown)
+    if (!records.length) return
+    if (tab === 'results' && result !== shown) setResult(shown)
+    if (tab === 'coursework' && course !== reading) setCourse(reading)
   })
   const openResult = (i: number, scope = lastScope(i)) => {
-    setResult({ index: i, scope })
+    setResult({ id: records[i].student_id, scope })
     go('results')
   }
-  const openCoursework = useCallback(
-    (i: number) => {
-      setIndex(i)
-      go('coursework')
-    },
-    [go],
-  )
+  const openCoursework = (i: number, term = lastTerm(i)) => {
+    setCourse({ id: records[i].student_id, term })
+    go('coursework')
+  }
 
   // نقاط الشريط السفلي من المصدر نفسه الذي يقرؤه القوس في الرئيسية
   const dots = useMemo(() => {
@@ -109,7 +111,7 @@ export default function App() {
           const r = await s.signIn(login, code)
           // بعد الدخول يبدأ الطالب دائماً من الرئيسية، بلا عام اختاره طالب قبله على الجهاز
           if (r.ok) {
-            setIndex(0)
+            setCourse(null)
             setResult(null)
             window.location.hash = '#/home'
           }
@@ -160,11 +162,11 @@ export default function App() {
         ) : tab === 'home' ? (
           <Home data={data} seen={s.seen} markSeen={s.markSeen} go={go} openResult={openResult} openCoursework={openCoursework} />
         ) : tab === 'coursework' ? (
-          <Coursework data={data} index={safeIndex} onIndex={setIndex} markSeen={s.markSeen} onAppeal={s.createAppeal} />
+          <Coursework data={data} index={at(reading.id)} term={reading.term} onPick={openCoursework} markSeen={s.markSeen} onAppeal={s.createAppeal} />
         ) : tab === 'results' ? (
-          <Results data={data} index={shown.index} scope={shown.scope} onPick={openResult} seen={s.seen} markSeen={s.markSeen} onAppeal={s.createAppeal} />
+          <Results data={data} index={at(shown.id)} scope={shown.scope} onPick={openResult} seen={s.seen} markSeen={s.markSeen} onAppeal={s.createAppeal} />
         ) : (
-          <Account data={data} theme={theme.theme} onTheme={theme.choose} onChangeCode={s.changeCode} onSignOut={() => void s.signOut()} seen={s.seen} markSeen={s.markSeen} onOpenRecord={(i) => openResult(i)} />
+          <Account data={data} theme={theme.theme} onTheme={theme.choose} onChangeCode={s.changeCode} onSignOut={() => void s.signOut()} seen={s.seen} markSeen={s.markSeen} />
         )}
       </div>
       {records.length > 0 && (

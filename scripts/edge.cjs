@@ -10,7 +10,7 @@ const OUT = process.env.SHOTS_DIR || path.join(__dirname, '..', 'test-results')
 fs.mkdirSync(OUT, { recursive: true })
 const NAV = 'nav[aria-label="التنقل"]'
 
-const { DB, keys, serve } = require('./fixtures.cjs')
+const { DB, coursework, keys, record, serve } = require('./fixtures.cjs')
 
 async function phone(browser, name) {
   const ctx = await browser.newContext({ viewport: { width: 360, height: 800 }, isMobile: true, hasTouch: true, locale: 'ar', colorScheme: 'light', reducedMotion: 'reduce', serviceWorkers: 'block' })
@@ -112,6 +112,42 @@ const cases = {
     await has('.bar', 'نتيجة الفصل الأول')
     await page.click(`${NAV} button:has-text("النتائج")`)
     await page.waitForFunction(() => document.querySelector('.bar').innerText.includes('السنوية'))
+  },
+  async 'أُضيف عام جديد إلى السجل والطالب يقرأ: يبقى في العام الذي فتحه'({ page, enter, tab, has, net }) {
+    await enter(DB.olderLater, keys(DB.olderLater))
+    await tab('السعي')
+    await tab('النتائج')
+    await page.click('.bar h1 button')
+    await page.locator('[role=dialog] .block-section', { hasText: 'الأولى' }).locator('button').click()
+    await has('.bar', '2025 – 2026')
+    const next = structuredClone(DB.olderLater)
+    next.records.unshift(record('n2', '2027-2028', 3, [coursework(1, 0, 1, 9)]))
+    net.reply = (r) => r.fulfill({ json: { ok: true, data: next } })
+    await page.evaluate(() => window.dispatchEvent(new Event('online')))
+    await page.waitForSelector(`${NAV} .dot`)
+    await has('.bar', '2025 – 2026')
+    await has('[data-answer]', 'الدور الثاني')
+  },
+  async 'نُشر سعي الفصل الثاني والطالب يقرأ الأول: يبقى فيه، والنقطة تقوده إلى الجديد'({ page, enter, tab, has, net }) {
+    const d = structuredClone(DB.empty)
+    d.records[0].items = [coursework(1, 30, 5, 5)]
+    net.reply = (r) => r.fulfill({ json: { ok: true, data: d } })
+    await enter(DB.empty, [])
+    await tab('السعي')
+    await has('[data-coursework]', 'سعي الفصل الأول')
+    d.records[0].items = [coursework(1, 30, 5, 5), coursework(2, 0, 1, 5)]
+    d.records[0].items[0].published_at = await page.evaluate(() => JSON.parse(localStorage.getItem('portal.data')).records[0].items[0].published_at)
+    await page.evaluate(() => window.dispatchEvent(new Event('online')))
+    await page.waitForSelector(`${NAV} .dot`)
+    await has('[data-coursework]', 'سعي الفصل الأول')
+    await page.click(`${NAV} button:has-text("السعي")`)
+    await page.waitForSelector('[data-coursework]:has-text("سعي الفصل الثاني")')
+  },
+  async 'الحركة معطلة كلياً في الهاتف: البوابة لا تبقى مغلقة'({ page, enter, tab }) {
+    await enter(DB.fullYear, [])
+    await page.addStyleTag({ content: '* { animation: none !important }' })
+    await tab('النتائج')
+    await page.waitForSelector('.leaf', { state: 'detached', timeout: 4000 })
   },
   async 'لا شيء منشور، وبلا سجل'({ page, enter, has, tab }) {
     await enter(DB.empty, [])

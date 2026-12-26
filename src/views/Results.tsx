@@ -77,7 +77,7 @@ export function Results({
       ) : (
         <NoResult bar={bar} data={data} rec={rec} seen={seen} onPick={pick} />
       )}
-      {picking && <ResultPicker records={data.records} index={index} scope={scope} onPick={pick} onClose={() => setPicking(false)} />}
+      {picking && <ResultPicker records={data.records} index={index} scope={scope} seen={seen} onPick={pick} onClose={() => setPicking(false)} />}
     </>
   )
 }
@@ -98,7 +98,7 @@ function NoResult({ bar, data, rec, seen, onPick }: { bar: React.ReactNode; data
         )}
       </Arch>
       {other && (
-        <Block title="نتيجة منشورة في عام آخر">
+        <Block title={data.records[other.index] === rec ? 'نتيجة أخرى منشورة' : 'نتيجة منشورة في عام آخر'}>
           <ul className="rows">
             <Row name="other-year" title={resultName(other)} sub={yearLabel(other.rec.year)} onClick={() => onPick(other.index, other.item.term)} />
           </ul>
@@ -163,11 +163,7 @@ function ResultScreen({
               <Block
                 key={s.term}
                 title={v.failed.length && !hidden ? `مواد ${s.title} المجتازة` : s.title}
-                end={
-                  (s.label || hidden) && (
-                    <Secret hidden={hidden}>{s.label}</Secret>
-                  )
-                }
+                end={(s.label || hidden) && <Secret hidden={hidden}>{s.label}</Secret>}
               >
                 <ul className="rows">
                   {s.rows.map((r) => (
@@ -279,10 +275,14 @@ function Proof({ data, rec, item, onClose }: { data: PortalData; rec: StudentRec
   }
   return (
     <Sheet title="إثبات النتيجة" onClose={onClose}>
-      <p className="plate num" dir="ltr">
-        {formatCode(rec.verify_code ?? '')}
-      </p>
-      <p className="py-2 text-xs text-muted">رمز التحقق. رابطه يفتح النتيجة في موقع اللجنة الامتحانية مباشرة، لأي جهة تريد التأكد منها.</p>
+      {rec.verify_code && (
+        <>
+          <p className="plate num" dir="ltr">
+            {formatCode(rec.verify_code)}
+          </p>
+          <p className="py-2 text-xs text-muted">رمز التحقق. رابطه يفتح النتيجة في موقع اللجنة الامتحانية مباشرة، لأي جهة تريد التأكد منها.</p>
+        </>
+      )}
       <ul className="rows">
         {link && typeof navigator.share === 'function' && <Row icon={<Share2 className={ICON} aria-hidden />} title="مشاركة رابط التحقق" acts onClick={() => void share()} />}
         {link && <Row icon={<Copy className={ICON} aria-hidden />} title="نسخ رابط التحقق" acts onClick={() => void copy()} />}

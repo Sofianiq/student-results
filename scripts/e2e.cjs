@@ -219,12 +219,16 @@ const scenarios = {
     ok(p.count === 1 && p.doc.includes('رُصدت 6 من 7 مواد') && !p.doc.includes('187') && p.doc.includes('نسخة للاطلاع'), 'كشف غير مكتمل بلا مجموع عام')
   },
 
-  async 'المراحل الأربع: كل نتيجة تُفتح من القائمة، من الأقدم إلى الأحدث'({ page, ok, signIn, tab, has, closed }) {
+  async 'المراحل الأربع: سجل النتائج بحالة كل عام، من الأقدم إلى الأحدث'({ page, ok, signIn, tab, has, closed }) {
     await signIn('4444444')
     await tab('النتائج')
     await page.click('.bar h1 button')
     const titles = (await page.locator(`${DIALOG} .block-title`).allInnerTexts()).map((x) => x.replace(/\u2060/g, '').replace(/\u00a0/g, ' '))
     ok(titles.map((x) => /الأولى|الثانية|الثالثة|الرابعة/.exec(x)?.[0]).join() === 'الأولى,الثانية,الثالثة,الرابعة', `ترتيب المراحل: ${titles}`)
+    // السجل بحالة كل عام، والمعروضة مؤشَّرة
+    const record = (await page.locator(`${DIALOG} .rows button`).allInnerTexts()).map((x) => x.replace(/\s+/g, ' ').trim())
+    ok(record.join('|') === 'النتيجة السنوية ناجح|النتيجة السنوية ناجح (الدور الثاني)|النتيجة السنوية ناجح|نتيجة الفصل الأول ناجح', `سجل النتائج: ${record}`)
+    ok((await page.locator(`${DIALOG} [aria-current=true]`).innerText()).includes('نتيجة الفصل الأول'), 'المعروضة الآن مؤشَّرة')
     await page.keyboard.press('Escape')
     await closed()
     for (const [stage, year] of [['الأولى', '2023 – 2024'], ['الثانية', '2024 – 2025'], ['الثالثة', '2025 – 2026']]) {
@@ -239,9 +243,6 @@ const scenarios = {
     ok((await page.locator(`${DIALOG} .rows > li`).count()) === 4, 'اختيار العام يتسع لأربع مراحل')
     await page.click(`${DIALOG} button:has-text("المرحلة الأولى")`)
     await has('[data-empty]', 'لم يُنشر بعد')
-    await tab('حسابي')
-    const rows = await page.locator('[data-block=records] li').allInnerTexts()
-    ok(rows.length === 4 && rows[0].includes('الأولى') && rows[3].includes('الرابعة'), 'السجل الأكاديمي بالترتيب نفسه')
   },
 
   async 'إثبات النتيجة: الرمز والنسخ والمشاركة وPDF، ودليل القراءة'({ ctx, page, ok, signIn, tab, has, pages, closed }) {
@@ -276,7 +277,7 @@ const scenarios = {
     await has(DIALOG, 'ناجح بالتحميل', 'مكمل', 'راسب', 'امتياز', '90 – 100', 'عند ملاحظة خطأ')
   },
 
-  async 'إخفاء الدرجات: في كل الشاشات، ويبقى بعد إعادة الفتح'({ page, ok, signIn, tab, hasNot, has, shot }) {
+  async 'إخفاء الدرجات: في كل الشاشات، ويبقى بعد إعادة الفتح'({ page, ok, signIn, tab, hasNot, closed, shot }) {
     await signIn('8888888')
     await tab('النتائج')
     await page.waitForSelector('[data-answer]')
@@ -292,17 +293,19 @@ const scenarios = {
       await hasNot('main', secret, `الإخفاء باقٍ في «${t}» بعد إعادة الفتح`)
     }
     await tab('النتائج')
+    await page.click('.bar h1 button')
+    await hasNot(DIALOG, secret, 'وفي سجل النتائج')
+    await page.keyboard.press('Escape')
+    await closed()
     await page.click('main button:has-text("إظهار النتيجة")')
     await page.waitForSelector('[data-answer=fail]')
-    await tab('حسابي')
-    await has('[data-block=records]', 'راسب')
   },
 
   async 'حسابي: البيانات، والمظهر، وتغيير الرمز، والخروج بتأكيد'({ page, ok, signIn, tab, has, closed, shot }) {
     await signIn('1234567')
     await tab('حسابي')
     await has('[data-account]', 'علي حسين كاظم الموسوي', '1234567', 'تقنيات الأشعة والسونار', 'المرحلة الثانية', 'الصباحية')
-    await has('main', 'السجل الأكاديمي', 'م.م سفيان محمد', 'الإصدار')
+    await has('main', 'م.م سفيان محمد', 'الإصدار')
     await shot('07-account')
     const theme = () => page.evaluate(() => [document.documentElement.classList.contains('dark'), document.querySelector('meta[name=theme-color]').content, localStorage.getItem('portal.theme')].join())
     await page.click('.segmented button:has-text("داكن")')

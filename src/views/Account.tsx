@@ -2,19 +2,17 @@ import { BookOpen, KeyRound, LogOut } from 'lucide-react'
 import { useState } from 'react'
 import { AppealList } from '../components/Appeals'
 import { ChangeCode } from '../components/ChangeCode'
-import { Frame, HideButton } from '../components/Frame'
+import { Frame } from '../components/Frame'
 import { Arch } from '../components/Gate'
 import { Guide } from '../components/Guide'
 import { InstallRow } from '../components/Install'
 import { Sheet } from '../components/Sheet'
-import { Block, Button, Row, Secret, Segmented } from '../components/ui'
+import { Block, Button, Row, Segmented } from '../components/ui'
 import { isDemo } from '../lib/api'
 import { useShared } from '../lib/context'
 import type { ThemeChoice } from '../lib/device'
-import { SHIFT_LABEL, stageLabel, yearLabel } from '../lib/format'
-import { latestResult } from '../lib/logic'
+import { SHIFT_LABEL, stageLabel } from '../lib/format'
 import type { ApiResult, PortalData } from '../lib/types'
-import { RESULT_TEXT, awaiting, resultStatus } from '../lib/view'
 
 const THEMES: { value: ThemeChoice; label: string }[] = [
   { value: 'auto', label: 'تلقائي' },
@@ -28,7 +26,6 @@ export function Account({
   onTheme,
   onChangeCode,
   onSignOut,
-  onOpenRecord,
   seen,
   markSeen,
 }: {
@@ -37,11 +34,10 @@ export function Account({
   onTheme: (t: ThemeChoice) => void
   onChangeCode: (current: string, next: string) => Promise<ApiResult>
   onSignOut: () => void
-  onOpenRecord: (index: number) => void
   seen: Set<string>
   markSeen: (k: string[]) => void
 }) {
-  const { hidden, notify } = useShared()
+  const { notify } = useShared()
   const rec = data.records[0]
   const [open, setOpen] = useState<'code' | 'guide' | 'out' | null>(null)
   const close = () => setOpen(null)
@@ -49,12 +45,7 @@ export function Account({
   return (
     <>
       <Frame
-        bar={
-          <>
-            <h1>حسابي</h1>
-            <HideButton />
-          </>
-        }
+        bar={<h1>حسابي</h1>}
       >
         <Arch
           eyebrow={
@@ -70,35 +61,6 @@ export function Account({
             {stageLabel(rec.stage)}، {SHIFT_LABEL[rec.shift]}
           </p>
         </Arch>
-
-        <Block title="السجل الأكاديمي" data-block="records">
-          <ul className="rows">
-            {/* من المرحلة الأولى إلى الحالية، كترتيب بقية الشاشات */}
-            {data.records
-              .map((r, i) => ({ r, i, res: latestResult(r) }))
-              .reverse()
-              .map(({ r, i, res }) => {
-                if (res?.kind !== 'results')
-                  return <Row key={r.student_id} title={stageLabel(r.stage)} sub={yearLabel(r.year)} end={r.withheld ? awaiting(r) : <small>{awaiting(r)}</small>} {...(r.withheld ? { onClick: () => onOpenRecord(i) } : { idle: true })} />
-                const s = resultStatus(r, res, seen)
-                return (
-                  <Row
-                    key={r.student_id}
-                    title={stageLabel(r.stage)}
-                    sub={`${yearLabel(r.year)} · ${RESULT_TEXT[res.term]}`}
-                    end={
-                      <b>
-                        <Secret hidden={hidden && s.secret}>
-                          {s.text}
-                        </Secret>
-                      </b>
-                    }
-                    onClick={() => onOpenRecord(i)}
-                  />
-                )
-              })}
-          </ul>
-        </Block>
 
         <AppealList data={data} seen={seen} markSeen={markSeen} />
 

@@ -10,27 +10,28 @@ import type { AppealResult } from '../lib/api'
 import { useShared } from '../lib/context'
 import { NOUN, counted, fmtDate, fmtNum, itemKey, keepNumber, stageLabel, yearLabel } from '../lib/format'
 import type { Item, NewAppeal, PortalData, Term } from '../lib/types'
-import { TERM_TEXT, courseworkView, latestCoursework } from '../lib/view'
+import { TERM_TEXT, courseworkView } from '../lib/view'
 
 type CourseworkItem = Extract<Item, { kind: 'coursework' }>
 
 export function Coursework({
   data,
   index,
-  onIndex,
+  term,
+  onPick,
   markSeen,
   onAppeal,
 }: {
   data: PortalData
   index: number
-  onIndex: (i: number) => void
+  term: Term
+  /** بلا فصل: آخر سعي منشور في ذلك العام */
+  onPick: (index: number, term?: Term) => void
   markSeen: (k: string[]) => void
   onAppeal: (a: NewAppeal) => Promise<AppealResult>
 }) {
   const { hidden } = useShared()
   const rec = data.records[index]
-  const [choice, setChoice] = useState<{ id: string; term: Term } | null>(null)
-  const term = choice?.id === rec.student_id ? choice.term : (latestCoursework(rec)?.term ?? 1)
   const item = rec.items.find((x): x is CourseworkItem => x.kind === 'coursework' && x.term === term)
   const [open, setOpen] = useState<'year' | 'appeal' | null>(null)
   const key = item ? itemKey(rec, item) : null
@@ -43,7 +44,7 @@ export function Coursework({
   const digits = Math.max(2, ...(v?.recorded.map((s) => fmtNum(s.cw).length) ?? []))
   const terms = (
     <div className="px-4 pt-4">
-      <Segmented<Term> label="الفصل الدراسي" value={term} onChange={(t) => setChoice({ id: rec.student_id, term: t })} options={([1, 2] as const).map((t) => ({ value: t, label: TERM_TEXT[t] }))} />
+      <Segmented<Term> label="الفصل الدراسي" value={term} onChange={(t) => onPick(index, t)} options={([1, 2] as const).map((t) => ({ value: t, label: TERM_TEXT[t] }))} />
     </div>
   )
   return (
@@ -75,7 +76,7 @@ export function Coursework({
             {terms}
             {v.recorded.length > 0 && (
               <div className="px-4 pt-2">
-                <ul className="rows [&>li:first-child]:border-0">
+                <ul className="rows rows-open">
                   {v.recorded.map((s) => (
                     <Row
                       key={s.name}
@@ -136,8 +137,7 @@ export function Coursework({
           index={index}
           onPick={(i) => {
             setOpen(null)
-            onIndex(i)
-            window.scrollTo({ top: 0 })
+            onPick(i)
           }}
           onClose={() => setOpen(null)}
         />

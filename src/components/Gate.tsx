@@ -1,4 +1,4 @@
-import type { HTMLAttributes, ReactNode } from 'react'
+import { useEffect, type HTMLAttributes, type ReactNode } from 'react'
 
 // «القوس»: الشكل المميز الوحيد في التطبيق. منحناه من قلب شعار الكلية: جانبان مقعّران يلتقيان في رأس مدبب،
 // بوابة وشعلة في خط واحد. لُوئم بمنحنى بيزيه على صورة الشعار بانحراف 0.9%. ارتفاعه الرمز ‎--peak.
@@ -46,6 +46,13 @@ export function Arch({ eyebrow, headline, meta, heading, children, ...rest }: Om
  * opening: تنفتح ضلفتاها عن نتيجة جديدة؛ ولا تُضاء الحافة قبل انفتاحها حتى لا تكشف الحالة.
  */
 export function Gate({ lit, opening, onOpened, children }: { lit?: boolean; opening?: boolean; onOpened?: () => void; children: ReactNode }) {
+  // هاتف عطّل الحركة كلياً لا يُبلغ عن انتهائها: لا تبقى البوابة مغلقة
+  useEffect(() => {
+    if (!opening || !onOpened) return
+    const id = setTimeout(onOpened, 2000)
+    return () => clearTimeout(id)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [opening])
   return (
     <main className="page">
       <Edge lit={!!lit && !opening} />

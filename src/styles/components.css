@@ -243,7 +243,8 @@
     padding-block: 4px;
     color: var(--muted);
   }
-  .rows-tight > li {
+  .rows-tight > li,
+  .rows-open > li:first-child {
     border: 0;
   }
 

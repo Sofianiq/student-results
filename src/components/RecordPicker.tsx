@@ -1,17 +1,22 @@
 import { Check } from 'lucide-react'
+import { useShared } from '../lib/context'
 import { stageLabel, yearLabel } from '../lib/format'
 import type { Scope, StudentRecord } from '../lib/types'
-import { RESULT_TEXT, SCOPES, awaiting, latestCoursework } from '../lib/view'
+import { RESULT_TEXT, SCOPES, awaiting, latestCoursework, resultStatus } from '../lib/view'
 import { Sheet } from './Sheet'
-import { Block, Forward, Row } from './ui'
+import { Block, Forward, Row, Secret } from './ui'
 
 const oldestFirst = (records: StudentRecord[]) => records.map((rec, index) => ({ rec, index })).reverse()
 const Chosen = () => <Check className="size-6" aria-hidden />
 
-/** ما نُشر من نتائج كل عام، وما يُنتظر في العام الحالي: من المرحلة الأولى إلى الحالية، ومن الفصل الأول إلى السنوية */
-export function ResultPicker({ records, index, scope, onPick, onClose }: { records: StudentRecord[]; index: number; scope: Scope; onPick: (index: number, scope: Scope) => void; onClose: () => void }) {
+/**
+ * سجل الطالب كله في مكان واحد: ما نُشر من نتائج كل عام بحالته، وما يُنتظر في العام الحالي.
+ * من المرحلة الأولى إلى الحالية، ومن الفصل الأول إلى السنوية. وما لم يُفتح لا تُكشف حالته
+ */
+export function ResultPicker({ records, index, scope, seen, onPick, onClose }: { records: StudentRecord[]; index: number; scope: Scope; seen: Set<string>; onPick: (index: number, scope: Scope) => void; onClose: () => void }) {
+  const { hidden } = useShared()
   return (
-    <Sheet title="المرحلة والنتيجة" onClose={onClose}>
+    <Sheet title="سجل النتائج" onClose={onClose}>
       {oldestFirst(records).map(({ rec, index: i }) => (
         <Block
           key={rec.student_id}
@@ -26,9 +31,23 @@ export function ResultPicker({ records, index, scope, onPick, onClose }: { recor
               <Row title="النتيجة" sub="محجوبة مؤقتاً" onClick={() => onPick(i, 0)} current={i === index} end={i === index ? <Chosen /> : <Forward />} />
             ) : (
               SCOPES.map((t) => {
-                if (rec.items.some((x) => x.kind === 'results' && x.term === t)) {
-                  const chosen = i === index && t === scope
-                  return <Row key={t} title={RESULT_TEXT[t]} onClick={() => onPick(i, t)} current={chosen} end={chosen ? <Chosen /> : <Forward />} />
+                const item = rec.items.find((x) => x.kind === 'results' && x.term === t)
+                if (item?.kind === 'results') {
+                  const s = resultStatus(rec, item, seen)
+                  return (
+                    <Row
+                      key={t}
+                      title={RESULT_TEXT[t]}
+                      onClick={() => onPick(i, t)}
+                      current={i === index && t === scope}
+                      end={
+                        <span className="flex items-center gap-2">
+                          <Secret hidden={hidden && s.secret}>{s.text}</Secret>
+                          {i === index && t === scope ? <Chosen /> : <Forward />}
+                        </span>
+                      }
+                    />
+                  )
                 }
                 return i === 0 && <Row key={t} title={RESULT_TEXT[t]} idle end={<small>{awaiting(rec)}</small>} />
               })
