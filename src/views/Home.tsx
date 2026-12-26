@@ -3,7 +3,7 @@ import { useEffect, useState } from 'react'
 import { InstallCard } from '../components/InstallCard'
 import { Credit, Ring, cx } from '../components/ui'
 import { SCOPE_LABEL, SHIFT_LABEL, annKey, fmtNum, itemKey, shortName, stageLabel, timeAgo, yearLabel } from '../lib/format'
-import { APPEAL_STATUS_TEXT, courseworkSummary, isPassing, latestPublished, resultMessage, unseenAnswers } from '../lib/logic'
+import { APPEAL_STATUS_TEXT, courseworkComplete, courseworkSummary, isPassing, latestPublished, recordedText, resultMessage, unseenAnswers } from '../lib/logic'
 import type { Announcement, PortalData } from '../lib/types'
 import type { Tab } from '../App'
 
@@ -149,9 +149,11 @@ export function Home({
             <ClipboardList className="size-5" />
           </div>
           <div className="font-bold">السعي الفصلي</div>
-          {cwSum ? (
+          {cwSum && !courseworkComplete(cwSum) ? (
+            <div className="tabular mt-1 text-sm text-muted">{recordedText(cwSum)}</div>
+          ) : cwSum ? (
             <div className="mt-2 flex items-center gap-2.5">
-              <Ring value={cwSum.recorded ? cwSum.sum : null} max={cwSum.max} size={46} stroke={5}>
+              <Ring value={cwSum.sum} max={cwSum.max} size={46} stroke={5}>
                 <span className="tabular text-[11px] font-bold">{cwSum.ratio == null ? '—' : `${Math.round(cwSum.ratio * 100)}%`}</span>
               </Ring>
               <div className="text-xs leading-relaxed text-muted">

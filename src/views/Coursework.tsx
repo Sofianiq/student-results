@@ -4,7 +4,7 @@ import { AppealButton } from '../components/Appeals'
 import { RecordPicker } from '../components/RecordPicker'
 import { Empty, Logo, Ornament, Ring, Seal, Seg, cx, printPage } from '../components/ui'
 import { SCOPE_LABEL, SHIFT_LABEL, fmtDate, fmtNum, itemKey, stageLabel, timeAgo, yearLabel } from '../lib/format'
-import { courseworkSummary } from '../lib/logic'
+import { courseworkComplete, courseworkSummary, recordedText } from '../lib/logic'
 import type { AppealResult } from '../lib/api'
 import type { CourseworkSnapshot, NewAppeal, PortalData, StudentRecord, Term } from '../lib/types'
 
@@ -76,15 +76,24 @@ function CourseworkList({ data, publishedAt, onSave }: { data: CourseworkSnapsho
     <div className="no-print space-y-3">
       <section className="hero rise rounded-3xl p-5">
         <div className="relative flex items-center gap-4">
-          <Ring value={sum.recorded ? sum.sum : null} max={sum.max} size={104} stroke={9} label={`مجموع السعي ${fmtNum(sum.sum)} من ${sum.max}`}>
-            <span className="tabular text-2xl font-bold">{sum.recorded ? fmtNum(sum.sum) : '—'}</span>
-            <span className="tabular mt-1 text-xs text-white/70">من {sum.max || '—'}</span>
-          </Ring>
-          <div className="min-w-0">
-            <div className="text-sm text-white/75">مجموع السعي المرصود</div>
-            <div className="display text-2xl">
-              {sum.recorded} <span className="text-base font-normal text-white/75">من {sum.count} مواد</span>
-            </div>
+          {/* لا مجموع ولا نسبة قبل رصد كل المواد: «38 من 40» لمادة واحدة من تسع تُفهم مجموعاً للفصل */}
+          {courseworkComplete(sum) && (
+            <Ring value={sum.sum} max={sum.max} size={104} stroke={9} label={`مجموع السعي ${fmtNum(sum.sum)} من ${sum.max}`}>
+              <span className="tabular text-2xl font-bold">{fmtNum(sum.sum)}</span>
+              <span className="tabular mt-1 text-xs text-white/70">من {sum.max}</span>
+            </Ring>
+          )}
+          <div className="min-w-0" data-cw-summary>
+            {courseworkComplete(sum) ? (
+              <>
+                <div className="text-sm text-white/75">مجموع السعي المرصود</div>
+                <div className="display text-2xl">
+                  {sum.recorded} <span className="text-base font-normal text-white/75">من {sum.count} مواد</span>
+                </div>
+              </>
+            ) : (
+              <div className="tabular text-xl font-bold">{recordedText(sum)}</div>
+            )}
             <div className="mt-1 text-xs text-white/60">نُشر {timeAgo(publishedAt)}</div>
           </div>
         </div>
@@ -177,11 +186,19 @@ function CourseworkSheet({ rec, term, snapshot, publishedAt, data }: { rec: Stud
               </tr>
             ))}
             <tr className="border-t border-line bg-gold-soft font-bold">
-              <td colSpan={3} className="px-3 py-2.5 text-gold-text">
-                مجموع السعي المرصود ({sum.recorded} من {sum.count} مواد)
-              </td>
-              <td className="tabular px-1 py-2.5 text-center text-navy-text">{sum.recorded ? fmtNum(sum.sum) : '—'}</td>
-              <td className="tabular px-1 py-2.5 text-center text-navy-text">{sum.max || '—'}</td>
+              {courseworkComplete(sum) ? (
+                <>
+                  <td colSpan={3} className="px-3 py-2.5 text-gold-text">
+                    مجموع السعي المرصود ({sum.recorded} من {sum.count} مواد)
+                  </td>
+                  <td className="tabular px-1 py-2.5 text-center text-navy-text">{fmtNum(sum.sum)}</td>
+                  <td className="tabular px-1 py-2.5 text-center text-navy-text">{sum.max}</td>
+                </>
+              ) : (
+                <td colSpan={5} className="tabular px-3 py-2.5 text-gold-text">
+                  {recordedText(sum)}
+                </td>
+              )}
             </tr>
           </tbody>
         </table>

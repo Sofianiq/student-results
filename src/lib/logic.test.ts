@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { demoData } from './demo'
 import { formatCode, itemKey, latinDigits, shortName, timeAgo } from './format'
-import { appealKey, appealSubjects, courseworkSummary, gradeTally, latestPublished, latestResult, openAppealFor, parseLoginHash, resultMessage, unseenAnswers, verifyUrl } from './logic'
+import { appealKey, appealSubjects, courseworkComplete, courseworkSummary, gradeTally, latestPublished, latestResult, openAppealFor, recordedText, parseLoginHash, resultMessage, unseenAnswers, verifyUrl } from './logic'
 import type { Appeal, ResultSnapshot } from './types'
 
 const result = (status: string, statusText = ''): ResultSnapshot => ({ v: 1, scope: 1, sections: [], overallLabel: null, units: 0, status, statusText, failedTitle: '', failed: [], round: 'الأول', rank: null })
@@ -11,6 +11,16 @@ describe('portal logic', () => {
     const s = courseworkSummary({ v: 1, subjects: [{ name: 'أ', units: 3, cw: 32, max: 40 }, { name: 'ب', units: 2, cw: 27, max: 30 }, { name: 'ج', units: 2, cw: null, max: 30 }] })
     expect(s).toEqual({ count: 3, recorded: 2, sum: 59, max: 70, ratio: 59 / 70 })
     expect(courseworkSummary({ v: 1, subjects: [] }).ratio).toBeNull()
+  })
+
+  it('السعي غير المكتمل يُذكر بعدد مواده لا بمجموع ولا نسبة', () => {
+    const cw = (recorded: number, count: number) => courseworkSummary({ v: 1, subjects: Array.from({ length: count }, (_, i) => ({ name: `${i}`, units: 1, cw: i < recorded ? 38 : null, max: 40 })) })
+    expect(recordedText(cw(1, 9))).toBe('رُصدت 1 من 9 مواد')
+    expect(recordedText(cw(3, 12))).toBe('رُصدت 3 من 12 مادة')
+    expect(recordedText(cw(1, 2))).toBe('رُصدت مادة واحدة من مادتين')
+    expect(recordedText(cw(0, 9))).toBe('لم يُرصد سعي أي مادة بعد')
+    expect([cw(8, 9), cw(0, 9), cw(0, 0)].map(courseworkComplete)).toEqual([false, false, false])
+    expect(courseworkComplete(cw(9, 9))).toBe(true)
   })
 
   it('آخر نتيجة منشورة في أي عام: غير المفتوحة أولاً ثم العام الأحدث', () => {

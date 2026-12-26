@@ -18,6 +18,16 @@ export function courseworkSummary(s: CourseworkSnapshot): CourseworkSummary {
   return { count: s.subjects.length, recorded: done.length, sum: Math.round(sum * 100) / 100, max, ratio: max ? sum / max : null }
 }
 
+/** رُصد سعي كل المواد: عندها فقط يُعرض المجموع والنسبة */
+export const courseworkComplete = (s: Pick<CourseworkSummary, 'recorded' | 'count'>) => s.count > 0 && s.recorded === s.count
+
+/** ما يُعرض بدل المجموع والنسبة قبل اكتمال الرصد: «رُصدت 1 من 9 مواد» */
+export function recordedText({ recorded, count }: Pick<CourseworkSummary, 'recorded' | 'count'>): string {
+  if (!recorded) return 'لم يُرصد سعي أي مادة بعد'
+  if (count === 2) return 'رُصدت مادة واحدة من مادتين'
+  return `رُصدت ${recorded} من ${count} ${count <= 10 ? 'مواد' : 'مادة'}`
+}
+
 export type Mood = 'celebrate' | 'pass' | 'carry' | 'fail' | 'neutral'
 
 export interface ResultMessage {
