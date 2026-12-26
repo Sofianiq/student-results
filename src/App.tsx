@@ -5,8 +5,9 @@ import { Arch, Gate } from './components/Gate'
 import { Button, Spinner } from './components/ui'
 import { SharedContext, type Shared } from './lib/context'
 import { useHidden, useTheme } from './lib/device'
-import { latestPublished, parseLoginHash } from './lib/logic'
+import { latestPublished, latestResult, parseLoginHash } from './lib/logic'
 import { useSession } from './lib/store'
+import type { Scope } from './lib/types'
 import { freshOf } from './lib/view'
 import { Account } from './views/Account'
 import { Coursework } from './views/Coursework'
@@ -29,7 +30,7 @@ export default function App() {
   const tab = tabOf(hash)
   const [index, setIndex] = useState(0)
   // عام النتائج مستقل عن عام السعي: فتح نتيجة عام سابق لا ينقل شاشة السعي إليه. null = آخر نتيجة منشورة
-  const [resultIndex, setResultIndex] = useState<number | null>(null)
+  const [result, setResult] = useState<{ index: number; scope: Scope } | null>(null)
 
   const go = useCallback((t: Tab) => {
     window.location.hash = `#/${t}`
@@ -41,18 +42,16 @@ export default function App() {
   const latest = latestPublished(records, s.seen)
   // النتيجة المحجوبة للعام الحالي تتقدم على نتيجة قديمة سبق أن اطّلع عليها الطالب
   const firstResult = !latest || (records[0].withheld && !latest.fresh) ? 0 : latest.index
-  const safeResult = resultIndex != null && resultIndex < records.length ? resultIndex : firstResult
-  // يثبت العام عند فتح النتائج: بعد الاطلاع على نتيجة قد تصبح «آخر نتيجة» غيرها، فلا يتبدل ما يقرؤه الطالب
+  const lastScope = (i: number): Scope => (records[i] ? (latestResult(records[i])?.term ?? 0) : 0)
+  const shown = result && result.index < records.length ? result : { index: firstResult, scope: lastScope(firstResult) }
+  // تثبت النتيجة عند فتحها: بعد الاطلاع عليها، أو بعد تحديث، قد تصبح «آخر نتيجة» غيرها، فلا يتبدل ما يقرؤه الطالب
   useEffect(() => {
-    if (tab === 'results' && records.length && resultIndex !== safeResult) setResultIndex(safeResult)
-  }, [tab, records.length, resultIndex, safeResult])
-  const openResult = useCallback(
-    (i: number) => {
-      setResultIndex(i)
-      go('results')
-    },
-    [go],
-  )
+    if (tab === 'results' && records.length && result !== shown) setResult(shown)
+  })
+  const openResult = (i: number, scope = lastScope(i)) => {
+    setResult({ index: i, scope })
+    go('results')
+  }
   const openCoursework = useCallback(
     (i: number) => {
       setIndex(i)
@@ -111,7 +110,7 @@ export default function App() {
           // بعد الدخول يبدأ الطالب دائماً من الرئيسية، بلا عام اختاره طالب قبله على الجهاز
           if (r.ok) {
             setIndex(0)
-            setResultIndex(null)
+            setResult(null)
             window.location.hash = '#/home'
           }
           return r
@@ -128,7 +127,7 @@ export default function App() {
           {s.offline ? (
             <Arch role="status" eyebrow="تعذر تحميل البيانات" headline={s.offline === 'server' ? 'البوابة غير متاحة مؤقتاً' : 'لا يوجد اتصال بالإنترنت'}>
               <p className="mt-2 text-muted">{s.offline === 'server' ? 'تُعاد المحاولة بعد قليل.' : 'تظهر البيانات فور عودة الاتصال.'}</p>
-              <Button className="mt-4 w-full" busy={s.loading} icon={<RefreshCw className="size-[22px]" aria-hidden />} onClick={() => void s.refresh()}>
+              <Button busy={s.loading} icon={<RefreshCw className="size-6" aria-hidden />} onClick={() => void s.refresh()}>
                 إعادة المحاولة
               </Button>
             </Arch>
@@ -152,7 +151,7 @@ export default function App() {
             <Gate>
               <Arch eyebrow={`رقم الدخول ${data.account.login_id}`} headline="لا بيانات لهذا الحساب بعد">
                 <p className="mt-2 text-muted">يُراجع مقرر القسم للتأكد من التسجيل في العام الدراسي الحالي.</p>
-                <Button kind="quiet" className="mt-4 w-full" onClick={() => void s.signOut()}>
+                <Button kind="quiet" onClick={() => void s.signOut()}>
                   تسجيل الخروج
                 </Button>
               </Arch>
@@ -163,9 +162,9 @@ export default function App() {
         ) : tab === 'coursework' ? (
           <Coursework data={data} index={safeIndex} onIndex={setIndex} markSeen={s.markSeen} onAppeal={s.createAppeal} />
         ) : tab === 'results' ? (
-          <Results data={data} index={safeResult} onIndex={setResultIndex} seen={s.seen} markSeen={s.markSeen} onAppeal={s.createAppeal} />
+          <Results data={data} index={shown.index} scope={shown.scope} onPick={openResult} seen={s.seen} markSeen={s.markSeen} onAppeal={s.createAppeal} />
         ) : (
-          <Account data={data} theme={theme.theme} onTheme={theme.choose} onChangeCode={s.changeCode} onSignOut={() => void s.signOut()} seen={s.seen} markSeen={s.markSeen} onOpenRecord={openResult} />
+          <Account data={data} theme={theme.theme} onTheme={theme.choose} onChangeCode={s.changeCode} onSignOut={() => void s.signOut()} seen={s.seen} markSeen={s.markSeen} onOpenRecord={(i) => openResult(i)} />
         )}
       </div>
       {records.length > 0 && (

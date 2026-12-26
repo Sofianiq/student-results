@@ -36,6 +36,8 @@
   .gate {
     position: relative;
     flex: 1;
+    /* القص بالمنحنى لا يمنع الضلفتين من توسيع الصفحة وهما تنفتحان؛ هذا يمنعه */
+    overflow: clip;
     background: var(--page);
     /* الشريط السفلي ثابت: لا يغطي آخر عنصر */
     padding-bottom: calc(var(--tabs) + var(--safe-bottom) + 32px);
@@ -73,6 +75,11 @@
     font-weight: 700;
     line-height: var(--text-lg--line-height);
     text-wrap: balance;
+  }
+  /* زر القوس بعرض المحتوى تحته */
+  .arch > .btn {
+    width: calc(100% + 16px);
+    margin: 16px -8px 0;
   }
   .arch .meta {
     margin-top: 4px;
@@ -142,13 +149,13 @@
     font-weight: 700;
     text-decoration: underline;
     text-decoration-thickness: 1px;
-    text-underline-offset: 5px;
+    text-underline-offset: 4px;
   }
   .btn-icon {
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    gap: 6px;
+    gap: 4px;
     flex: none;
     min-width: var(--touch);
     min-height: var(--touch);
@@ -170,7 +177,7 @@
     align-items: baseline;
     flex-wrap: wrap;
     gap: 0 8px;
-    padding-bottom: 6px;
+    padding-bottom: 4px;
     font-size: var(--text-md);
     font-weight: 700;
     line-height: var(--text-md--line-height);
@@ -220,14 +227,20 @@
   .row[aria-current='true'] {
     font-weight: 700;
   }
+  /* رأس السهم على حافة المحتوى: في مربع الأيقونة فراغ قبله */
   .row .chevron {
     flex: none;
+    margin-inline-end: -6px;
     color: var(--edge);
+    transition: transform var(--fast);
+  }
+  .row[aria-expanded='true'] .chevron {
+    transform: rotate(180deg);
   }
   /* صف مختصر: أسماء بلا فعل ولا قيمة */
   .row-tight {
     min-height: 0;
-    padding-block: 5px;
+    padding-block: 4px;
     color: var(--muted);
   }
   .rows-tight > li {
@@ -240,10 +253,10 @@
     align-items: center;
     justify-content: center;
     align-self: center;
-    min-width: 26px;
-    min-height: 26px;
-    padding-inline: 7px;
-    border-radius: 999px;
+    min-width: 24px;
+    min-height: 24px;
+    padding-inline: 4px;
+    border-radius: var(--radius-full);
     background: var(--muted);
     color: var(--page);
     font-size: var(--text-xs);
@@ -258,9 +271,9 @@
   }
   .tag {
     display: inline-block;
-    margin-inline-end: 6px;
+    margin-inline-start: 8px;
     padding: 0 8px;
-    border-radius: 999px;
+    border-radius: var(--radius-full);
     background: var(--selected);
     color: var(--page);
     font-size: var(--text-xs);
@@ -285,8 +298,8 @@
   .segmented button {
     flex: 1 1 0;
     min-height: var(--touch);
-    padding: 4px 6px;
-    border-radius: 8px;
+    padding: 4px;
+    border-radius: calc(var(--radius-md) - 4px);
     text-align: center;
     line-height: 1.35;
     transition: opacity var(--fast);
@@ -300,8 +313,10 @@
   /* ===== الحقول ===== */
   .field-label {
     display: flex;
+    flex-wrap: wrap;
     align-items: baseline;
     justify-content: space-between;
+    column-gap: 12px;
     padding-bottom: 4px;
     font-weight: 700;
   }
@@ -313,7 +328,7 @@
   .field {
     width: 100%;
     min-height: 52px;
-    padding: 8px 14px;
+    padding: 8px 16px;
     border: 1.5px solid var(--edge);
     border-radius: var(--radius-md);
     background: var(--raised);
@@ -325,7 +340,20 @@
     color: var(--muted);
     opacity: 1;
   }
+  .field-select {
+    appearance: none;
+    padding-inline-end: 48px;
+  }
+  .field-caret {
+    position: absolute;
+    inset-block: 0;
+    inset-inline-end: 12px;
+    margin-block: auto;
+    color: var(--muted);
+    pointer-events: none;
+  }
   textarea.field {
+    resize: none;
     font-size: var(--text-base);
     line-height: 1.6;
   }
@@ -342,8 +370,8 @@
     color: var(--muted);
   }
   .field-code {
-    padding-inline: 14px 56px;
-    text-align: left;
+    padding-inline: 16px 56px;
+    text-align: start;
     font-weight: 700;
     font-variant-numeric: tabular-nums;
   }
@@ -353,7 +381,7 @@
   .field-wrap .btn-icon {
     position: absolute;
     top: 2px;
-    right: 2px;
+    inset-inline-start: 2px;
   }
 
   /* رقم الدخول: سبع خانات كما في البطاقة، وفوقها حقل واحد حقيقي شفاف */
@@ -361,7 +389,7 @@
     position: relative;
     display: grid;
     grid-template-columns: repeat(7, minmax(0, 1fr));
-    gap: 6px;
+    gap: 8px;
   }
   .digit {
     display: flex;
@@ -407,8 +435,8 @@
   .notice {
     display: flex;
     align-items: flex-start;
-    gap: 10px;
-    padding: 12px 14px;
+    gap: 12px;
+    padding: 12px 16px;
     border: 1.5px solid currentColor;
     border-radius: var(--radius-md);
     line-height: 1.55;
@@ -442,15 +470,33 @@
     text-align: center;
   }
 
-  /* ===== إخفاء الدرجات ===== */
-  .mask {
-    display: inline-block;
-    height: 0.62em;
-    max-width: 100%;
-    border-radius: var(--radius-sm);
-    background: currentColor;
-    opacity: 0.26;
-    vertical-align: baseline;
+  /* ===== لوحة رمز التحقق، ورد اللجنة، وصف الإعداد ===== */
+  .plate {
+    padding: 12px;
+    border: 1.5px solid var(--edge);
+    border-radius: var(--radius-md);
+    font-size: var(--text-md);
+    font-weight: 700;
+    text-align: center;
+  }
+  .quote {
+    margin-top: 8px;
+    padding-inline-start: 12px;
+    border-inline-start: 4px solid var(--edge);
+  }
+  .setting {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px 16px;
+    padding-block: 12px;
+    border-top: 1px solid var(--line);
+  }
+  .setting > :first-child {
+    flex: 1 1 72px;
+  }
+  .setting > :last-child {
+    flex: 3 1 232px;
   }
 
   /* ===== الشريط السفلي ===== */
@@ -572,7 +618,7 @@
     width: fit-content;
     max-width: min(calc(100% - 32px), 420px);
     margin-inline: auto;
-    padding: 12px 18px;
+    padding: 12px 20px;
     border-radius: var(--radius-md);
     background: var(--ink);
     color: var(--page);
@@ -684,18 +730,19 @@
     font-size: var(--text-xl);
     line-height: 1.05;
   }
+  /* الفاصل يسبق كل قيمة، وما وقع منه على الحافة يُقص: فلا يبقى فاصل يتيم حين ينكسر السطر مع خط أكبر */
   .facts {
     display: flex;
     flex-wrap: wrap;
     justify-content: center;
     row-gap: 8px;
     margin-top: 12px;
+    overflow: clip;
   }
   .facts > div {
     flex: 1 1 auto;
+    margin-inline-start: -1px;
     padding-inline: 8px;
-  }
-  .facts > div + div {
     border-inline-start: 1px solid var(--line);
   }
   .facts dt {
@@ -726,7 +773,7 @@
   }
   .login-name {
     font-family: var(--font-status);
-    font-size: var(--text-xl);
+    font-size: min(var(--text-xl), 15vw);
     font-weight: 700;
     line-height: 1.2;
     text-align: center;

@@ -116,7 +116,7 @@ const Forced = ({ state, children }: { state: 'pressed' | 'focus'; children: Rea
   )
 }
 
-const icon = <RefreshCw className="size-[22px]" aria-hidden />
+const icon = <RefreshCw className="size-6" aria-hidden />
 
 function Opening() {
   const [n, setN] = useState(0)
@@ -127,7 +127,6 @@ function Opening() {
         <Arch eyebrow="انفتاح البوابة" headline="نتيجة جديدة" meta="مرة واحدة لكل نتيجة، 560 جزءاً من الألف من الثانية، بالحركة نفسها لكل الحالات">
           <Button
             kind="quiet"
-            className="mt-4"
             onClick={() => {
               setOpen(false)
               setN(n + 1)
@@ -247,12 +246,12 @@ function System() {
         <div className="bar">
           <h1>العنوان</h1>
           <IconButton label="إخفاء الدرجات">
-            <Eye className="size-[22px]" aria-hidden />
+            <Eye className="size-6" aria-hidden />
           </IconButton>
         </div>
         <Gate>
           <Arch eyebrow="لا جديد حالياً" headline="بانتظار نتيجة الفصل الأول" meta="آخر ما نُشر: نتيجة المرحلة الأولى 2025 – 2026">
-            <Button kind="quiet" className="mt-4 w-full">
+            <Button kind="quiet">
               عرض آخر نتيجة <Forward />
             </Button>
           </Arch>
@@ -302,11 +301,11 @@ function System() {
       <Both title="الأيقونات واتجاهها" note="السهم وأيقونتا الدخول والخروج تتبع اتجاه القراءة. الساعة وعلامة الصح والعين لا تُعكس.">
         <div className="sys-pad sys-line">
           <Forward />
-          <LogIn className="flip size-[22px]" aria-hidden />
-          <LogOut className="flip size-[22px]" aria-hidden />
-          <KeyRound className="size-[22px]" aria-hidden />
-          <Eye className="size-[22px]" aria-hidden />
-          <Bell className="size-[22px]" aria-hidden />
+          <LogIn className="flip size-6" aria-hidden />
+          <LogOut className="flip size-6" aria-hidden />
+          <KeyRound className="size-6" aria-hidden />
+          <Eye className="size-6" aria-hidden />
+          <Bell className="size-6" aria-hidden />
         </div>
       </Both>
 
@@ -314,9 +313,9 @@ function System() {
         <Block title="عنوان قسم" end="جيد">
           <ul className="rows">
             <Row title="ينتقل إلى شاشة" sub="تفصيل ثانوي" onClick={() => {}} />
-            <Row icon={<Copy className="size-[22px] shrink-0" aria-hidden />} title="يفعل في مكانه، بلا سهم" acts onClick={() => {}} />
+            <Row icon={<Copy className="size-6 shrink-0" aria-hidden />} title="يفعل في مكانه، بلا سهم" acts onClick={() => {}} />
             <Row title="المختار" sub="بالوزن والعلامة" current onClick={() => {}} />
-            <Row title="جديد لم يُفتح" sub="وسم مع كلمة" end={<b>جيد جداً</b>} onClick={() => {}} />
+            <Row title="جديد لم يُفتح" tag={<Tag />} sub="الوسم بعد العنوان" end={<b>جيد جداً</b>} onClick={() => {}} />
             <Row title="لا فعل له بعد" idle end={<small>بانتظار الإعلان</small>} />
             <Row title="مادة لم تُجتز" sub="3 وحدات · الفصل الأول" end={<b className="is-bad-text">ضعيف</b>} />
             <Row title="مادة محملة" sub="3 وحدات · الفصل الثاني" end={<b className="is-warn-text">ضعيف</b>} />

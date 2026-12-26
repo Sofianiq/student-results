@@ -1,4 +1,4 @@
-import type { Scope, Shift, StudentRecord } from './types'
+import type { Shift, StudentRecord } from './types'
 
 /** مسافة لا ينكسر السطر عندها */
 const NB = '\u00a0'
@@ -26,7 +26,6 @@ export const keepNumber = (name: string) => name.replace(/\s+(\d+)$/, `${NB}$1`)
 const STAGES = ['الأولى', 'الثانية', 'الثالثة', 'الرابعة', 'الخامسة', 'السادسة']
 export const stageLabel = (n: number) => `المرحلة${NB}${STAGES[n - 1] ?? n}`
 export const SHIFT_LABEL: Record<Shift, string> = { morning: 'الدراسة الصباحية', evening: 'الدراسة المسائية' }
-export const SCOPE_LABEL: Record<Scope, string> = { 1: 'الفصل الأول', 2: 'الفصل الثاني', 0: 'النتيجة السنوية' }
 export const yearLabel = (y: string) => y.replace('-', `${NB}–${WJ}${NB}`)
 
 const COMPOUND = /^(عبد|أبو|ابو|أم|ام|بنت|زين|نور|سيف|ضياء|شمس|عز|صلاح|علاء|بهاء|حسام|تقي|محيي|نجم|كمال|جمال)$/

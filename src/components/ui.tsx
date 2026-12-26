@@ -4,10 +4,10 @@ import type { ButtonHTMLAttributes, ReactNode } from 'react'
 export const cx = (...c: (string | false | null | undefined)[]) => c.filter(Boolean).join(' ')
 
 /** سهم يتبع اتجاه القراءة */
-export const Forward = () => <ChevronLeft className="chevron size-[22px]" aria-hidden />
+export const Forward = () => <ChevronLeft className="chevron size-6" aria-hidden />
 
 export function Spinner({ className }: { className?: string }) {
-  return <Loader2 className={cx('spin size-[22px]', className)} aria-hidden />
+  return <Loader2 className={cx('spin size-6', className)} aria-hidden />
 }
 
 // ---------- الأزرار ----------
@@ -52,6 +52,8 @@ export function Block({ title, end, children, ...rest }: { title?: ReactNode; en
 
 interface RowProps {
   title: ReactNode
+  /** وسم «جديد» بعد العنوان، فتبقى بداية العناوين على خط واحد */
+  tag?: ReactNode
   sub?: ReactNode
   end?: ReactNode
   icon?: ReactNode
@@ -68,12 +70,13 @@ interface RowProps {
   name?: string
 }
 /** صف في قائمة. القابل للضغط زر أو رابط، وله سهم؛ وما لا فعل له نص */
-export function Row({ title, sub, end, icon, onClick, href, current, idle, acts, expanded, children, name }: RowProps) {
+export function Row({ title, tag, sub, end, icon, onClick, href, current, idle, acts, expanded, children, name }: RowProps) {
   const body = (
     <>
       {icon}
       <span className="grow">
         {title}
+        {tag}
         {sub && <small>{sub}</small>}
       </span>
       {end != null && <span className="end">{end}</span>}
@@ -130,9 +133,15 @@ export function Notice({ tone = 'info', children, role }: { tone?: keyof typeof 
 }
 
 // ---------- إخفاء الدرجات ----------
-/** قيمة يخفيها زر العين: قناع بعرض ثابت، فلا يُستدل من عرضه على القيمة */
-export function Secret({ hidden, width = 48, children }: { hidden: boolean; width?: number; children: ReactNode }) {
-  return hidden ? <span className="mask" style={{ width }} role="img" aria-label="مخفي" /> : <>{children}</>
+/** قيمة يخفيها زر العين: نقاط بعدد ثابت، فلا يُستدل من عرضها على القيمة */
+export function Secret({ hidden, children }: { hidden: boolean; children: ReactNode }) {
+  return hidden ? (
+    <span role="img" aria-label="مخفي">
+      •••
+    </span>
+  ) : (
+    <>{children}</>
+  )
 }
 
 /** يفتح نافذة الطباعة/حفظ PDF باسم ملف مفهوم (عنوان الصفحة يصبح اسم الملف) */

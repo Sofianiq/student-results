@@ -10,8 +10,7 @@ const plain = (s: string) => s.replace(/\u2060/g, '').replace(/\u00a0/g, ' ')
 describe('portal logic', () => {
   it('sums only the recorded coursework', () => {
     const s = courseworkSummary({ v: 1, subjects: [{ name: 'أ', units: 3, cw: 32, max: 40 }, { name: 'ب', units: 2, cw: 27, max: 30 }, { name: 'ج', units: 2, cw: null, max: 30 }] })
-    expect(s).toEqual({ count: 3, recorded: 2, sum: 59, max: 70, ratio: 59 / 70 })
-    expect(courseworkSummary({ v: 1, subjects: [] }).ratio).toBeNull()
+    expect(s).toEqual({ count: 3, recorded: 2, sum: 59, max: 70 })
   })
 
   it('السعي غير المكتمل يُذكر بعدد مواده لا بمجموع ولا نسبة', () => {

@@ -12,7 +12,7 @@ export function InstallRow({ dismissible }: { dismissible?: boolean }) {
   return (
     <li className="flex items-center gap-1">
       <button type="button" className="row" onClick={() => (canPrompt ? void install() : setHelp(true))}>
-        {!dismissible && <Download className="size-[22px] shrink-0" aria-hidden />}
+        {!dismissible && <Download className="size-6 shrink-0" aria-hidden />}
         <span className="grow">
           تثبيت التطبيق على الهاتف
           <small>يفتح بلمسة، ويعرض آخر البيانات دون إنترنت</small>

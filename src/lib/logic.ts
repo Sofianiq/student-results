@@ -7,21 +7,20 @@ export interface CourseworkSummary {
   recorded: number
   sum: number
   max: number
-  ratio: number | null
 }
 
-/** مجموع السعي المرصود ونسبته (المواد التي لم يُرصد سعيها لا تدخل في المجموع) */
+/** مجموع السعي المرصود (المواد التي لم يُرصد سعيها لا تدخل في المجموع) */
 export function courseworkSummary(s: CourseworkSnapshot): CourseworkSummary {
   const done = s.subjects.filter((x) => x.cw != null)
   const sum = done.reduce((a, x) => a + (x.cw ?? 0), 0)
   const max = done.reduce((a, x) => a + x.max, 0)
-  return { count: s.subjects.length, recorded: done.length, sum: Math.round(sum * 100) / 100, max, ratio: max ? sum / max : null }
+  return { count: s.subjects.length, recorded: done.length, sum: Math.round(sum * 100) / 100, max }
 }
 
-/** رُصد سعي كل المواد: عندها فقط يُعرض المجموع والنسبة */
+/** رُصد سعي كل المواد: عندها فقط يُعرض المجموع */
 export const courseworkComplete = (s: Pick<CourseworkSummary, 'recorded' | 'count'>) => s.count > 0 && s.recorded === s.count
 
-/** ما يُعرض بدل المجموع والنسبة قبل اكتمال الرصد: «رُصدت 1 من 9 مواد» */
+/** ما يُعرض بدل المجموع قبل اكتمال الرصد: «رُصدت 1 من 9 مواد» */
 export function recordedText({ recorded, count }: Pick<CourseworkSummary, 'recorded' | 'count'>): string {
   if (!recorded) return 'لم يُرصد سعي أي مادة بعد'
   if (count === 2) return `رُصدت مادة واحدة من ${counted(count, NOUN.ofSubjects)}`

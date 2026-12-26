@@ -24,6 +24,7 @@ const DB = {
     record('h0', '2025-2026', 2, [result(0, 1, snap(0, { status: 'pass_carry', statusText: 'ناجح بالتحميل', round: 'الأول والثاني' }, 12, 1))], { full_name: NAME, department: 'تقنيات صحة المجتمع' }),
   ]),
   noRecords: payload('1000007', []),
+  fullYear: payload('1000009', [record('y1', '2026-2027', 2, [coursework(1, 60, 5, 5), result(1, 40), coursework(2, 20, 5, 5), result(2, 10), result(0, 5, snap(0, { overallLabel: 'جيد جداً' }))])]),
   first: payload('1000008', [record('f1', '2026-2027', 1, [coursework(1, 90, 5, 5), result(1, 2, snap(1, { rank: 1 }))])], { exam_url: null }),
 }
 const byLogin = Object.fromEntries(Object.values(DB).map((d) => [d.account.login_id, d]))

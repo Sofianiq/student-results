@@ -45,7 +45,7 @@ export function Account({
   const rec = data.records[0]
   const [open, setOpen] = useState<'code' | 'guide' | 'out' | null>(null)
   const close = () => setOpen(null)
-  const icon = 'size-[22px] shrink-0'
+  const icon = 'size-6 shrink-0'
   return (
     <>
       <Frame
@@ -88,7 +88,7 @@ export function Account({
                     sub={`${yearLabel(r.year)} · ${RESULT_TEXT[res.term]}`}
                     end={
                       <b>
-                        <Secret hidden={hidden && s.secret} width={56}>
+                        <Secret hidden={hidden && s.secret}>
                           {s.text}
                         </Secret>
                       </b>
@@ -103,11 +103,9 @@ export function Account({
         <AppealList data={data} seen={seen} markSeen={markSeen} />
 
         <Block title="الإعدادات" data-block="settings">
-          <div className="flex flex-wrap items-center gap-x-4 gap-y-2 border-t border-line py-3">
-            <span className="min-w-[72px] flex-1">المظهر</span>
-            <div className="min-w-[232px] flex-[3]">
-              <Segmented<ThemeChoice> label="المظهر" value={theme} onChange={onTheme} options={THEMES} />
-            </div>
+          <div className="setting">
+            <span>المظهر</span>
+            <Segmented<ThemeChoice> label="المظهر" value={theme} onChange={onTheme} options={THEMES} />
           </div>
           <ul className="rows">
             <Row icon={<KeyRound className={icon} aria-hidden />} title="تغيير الرمز السري" sub={data.account.code_changed ? 'رمز خاص، غير المطبوع في البطاقة' : 'الرمز الحالي هو المطبوع في البطاقة'} onClick={() => setOpen('code')} />
@@ -117,7 +115,7 @@ export function Account({
         </Block>
 
         <div className="px-4 pt-6">
-          <Button kind="danger" className="w-full" icon={<LogOut className="flip size-[22px]" aria-hidden />} onClick={() => setOpen('out')}>
+          <Button kind="danger" className="w-full" icon={<LogOut className="flip size-6" aria-hidden />} onClick={() => setOpen('out')}>
             تسجيل الخروج
           </Button>
         </div>
@@ -149,7 +147,7 @@ export function Account({
         <Sheet title="تسجيل الخروج" onClose={close}>
           <p className="pb-4">تُمسح البيانات المحفوظة من هذا الجهاز. وللدخول مجدداً يلزم رقم الدخول والرمز السري.</p>
           <div className="grid gap-3">
-            <Button kind="danger" icon={<LogOut className="flip size-[22px]" aria-hidden />} onClick={onSignOut}>
+            <Button kind="danger" icon={<LogOut className="flip size-6" aria-hidden />} onClick={onSignOut}>
               خروج من هذا الجهاز
             </Button>
             <Button kind="quiet" onClick={close}>

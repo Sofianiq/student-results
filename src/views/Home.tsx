@@ -1,13 +1,13 @@
 import { ChevronDown, X } from 'lucide-react'
-import { useEffect, useRef, useState } from 'react'
-import { Frame, type Tab } from '../components/Frame'
+import { useEffect, useState } from 'react'
+import { Frame, HideButton, type Tab } from '../components/Frame'
 import { Arch } from '../components/Gate'
 import { InstallRow } from '../components/Install'
 import { Block, Button, Forward, IconButton, Row, Secret, Tag } from '../components/ui'
 import { useShared } from '../lib/context'
-import { annKey, firstName, stageLabel, timeAgo, yearLabel } from '../lib/format'
+import { annKey, firstName, timeAgo, yearLabel } from '../lib/format'
 import { APPEAL_STATUS_TEXT, latestPublished } from '../lib/logic'
-import type { Announcement, PortalData } from '../lib/types'
+import type { Announcement, PortalData, Scope } from '../lib/types'
 import { freshOf, newsOf, thisYear } from '../lib/view'
 
 const HIDE_CODE_TIP = 'portal.tip.code'
@@ -25,8 +25,8 @@ export function Home({
   seen: Set<string>
   markSeen: (k: string[]) => void
   go: (t: Tab) => void
-  /** يفتح نتيجة سنة بعينها (موضعها في السجلات) */
-  openResult: (index: number) => void
+  /** يفتح نتيجة سنة بعينها (موضعها في السجلات)، وبلا نطاق آخر ما نُشر فيها */
+  openResult: (index: number, scope?: Scope) => void
   openCoursework: (index: number) => void
 }) {
   const { hidden, syncedAt, loading, refresh } = useShared()
@@ -41,7 +41,9 @@ export function Home({
     else if (latest) openResult(latest.index)
   }
 
-  // الإعلانات الجديدة تبقى موسومة «جديد» طوال هذه الزيارة، ثم تُسجَّل مقروءة
+  const year = thisYear(rec, seen)
+
+  // الإعلانات الجديدة تبقى موسومة «جديد» ومفتوحة طوال هذه الزيارة، ثم تُسجَّل مقروءة
   const [newAnn, setNewAnn] = useState<Set<string>>(() => new Set())
   useEffect(() => {
     const unseen = data.announcements.filter((a) => !seen.has(annKey(a)))
@@ -71,16 +73,17 @@ export function Home({
       lit={news.kind === 'result' || news.kind === 'appeal' || news.kind === 'coursework'}
       bar={
         <>
-          <img src="./logo.png" alt="شعار كلية التقنيات الصحية والطبية" width={36} height={36} className="shrink-0 rounded-full" />
-          <p className="min-w-0">
+          <img src="./logo.png" alt="شعار كلية التقنيات الصحية والطبية" width={36} height={36} className="size-9 shrink-0 rounded-full" />
+          <p className="me-auto min-w-0">
             {greeting()}، <b>{firstName(rec.full_name)}</b>
           </p>
+          {year.some((r) => r.secret) && <HideButton />}
         </>
       }
     >
       <Arch heading eyebrow={news.eyebrow} headline={news.headline} meta={news.meta} data-news={news.kind}>
         {news.action && (
-          <Button kind={news.kind === 'none' ? 'quiet' : 'primary'} className="mt-4 w-full" onClick={act}>
+          <Button kind={news.kind === 'none' ? 'quiet' : 'primary'} onClick={act}>
             {news.action} <Forward />
           </Button>
         )}
@@ -93,32 +96,22 @@ export function Home({
             هذا العام <span className="light num">{yearLabel(rec.year)}</span>
           </>
         }
-        end={<span className="text-xs font-normal text-muted">{stageLabel(rec.stage)}</span>}
       >
         <ul className="rows">
-          {thisYear(rec, seen).map((r) => {
-            const isNew = r.id === 'coursework' && fresh.coursework?.index === 0 && news.kind !== 'coursework'
-            const value = (
-              <Secret hidden={hidden && r.secret} width={72}>
-                {r.value}
-              </Secret>
-            )
-            return r.open ? (
+          {year.map((r) =>
+            r.open ? (
               <Row
                 key={r.id}
-                title={
-                  <>
-                    {isNew && <Tag />}
-                    {r.label}
-                  </>
-                }
-                sub={value}
-                onClick={() => (r.id === 'coursework' ? openCoursework(0) : openResult(0))}
+                name={`year-${r.id}`}
+                title={r.label}
+                tag={r.id === 'coursework' && fresh.coursework?.index === 0 && news.kind !== 'coursework' && <Tag />}
+                sub={<Secret hidden={hidden && r.secret}>{r.value}</Secret>}
+                onClick={() => (r.id === 'coursework' ? openCoursework(0) : openResult(0, r.id))}
               />
             ) : (
               <Row key={r.id} title={r.label} idle end={<small>{r.value}</small>} />
-            )
-          })}
+            ),
+          )}
         </ul>
       </Block>
 
@@ -130,12 +123,8 @@ export function Home({
               <Row
                 key={a.id}
                 name="answer"
-                title={
-                  <>
-                    <Tag>رد جديد</Tag>
-                    {a.subject_name}
-                  </>
-                }
+                title={a.subject_name}
+                tag={<Tag>رد جديد</Tag>}
                 sub={APPEAL_STATUS_TEXT[a.status]}
                 onClick={() => go('account')}
               />
@@ -149,7 +138,7 @@ export function Home({
           {data.notice && <p className="pb-3 whitespace-pre-line text-muted">{data.notice}</p>}
           <ul className="rows">
             {data.announcements.map((a) => (
-              <AnnouncementRow key={a.id} a={a} fresh={newAnn.has(a.id)} />
+              <AnnouncementRow key={a.id} a={a} fresh={newAnn.has(a.id) || !seen.has(annKey(a))} />
             ))}
           </ul>
         </Block>
@@ -187,24 +176,19 @@ export function Home({
 const LEVEL: Record<Announcement['level'], string> = { urgent: 'عاجل · ', important: 'مهم · ', info: '' }
 
 function AnnouncementRow({ a, fresh }: { a: Announcement; fresh: boolean }) {
-  // المهم والمثبّت مفتوحان من البداية
-  const [open, setOpen] = useState(a.pinned || a.level !== 'info')
-  const id = useRef(`ann-${a.id}`).current
+  // الجديد والعاجل مفتوحان من البداية؛ وما قُرئ عنوان يُفتح بلمسة
+  const [open, setOpen] = useState(fresh || a.level === 'urgent')
   return (
     <Row
-      title={
-        <>
-          {fresh && <Tag />}
-          {a.title}
-        </>
-      }
+      title={a.title}
+      tag={fresh && <Tag />}
       sub={`${LEVEL[a.level]}${timeAgo(a.created_at)} · ${a.department ?? 'الكلية'}`}
-      end={<ChevronDown className={open ? 'size-[22px] rotate-180 text-edge' : 'size-[22px] text-edge'} aria-hidden />}
+      end={<ChevronDown className="chevron size-6" aria-hidden />}
       expanded={open}
       onClick={() => setOpen(!open)}
     >
       {open && a.body && (
-        <p id={id} className="pb-4 whitespace-pre-line text-muted">
+        <p className="pb-4 whitespace-pre-line text-muted">
           {a.body}
         </p>
       )}

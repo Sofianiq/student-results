@@ -6,7 +6,7 @@ import { Sheet } from './Sheet'
 import { Block, Forward, Row } from './ui'
 
 const oldestFirst = (records: StudentRecord[]) => records.map((rec, index) => ({ rec, index })).reverse()
-const Chosen = () => <Check className="size-[22px]" aria-hidden />
+const Chosen = () => <Check className="size-6" aria-hidden />
 
 /** ما نُشر من نتائج كل عام، وما يُنتظر في العام الحالي: من المرحلة الأولى إلى الحالية، ومن الفصل الأول إلى السنوية */
 export function ResultPicker({ records, index, scope, onPick, onClose }: { records: StudentRecord[]; index: number; scope: Scope; onPick: (index: number, scope: Scope) => void; onClose: () => void }) {

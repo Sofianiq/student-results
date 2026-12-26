@@ -90,6 +90,29 @@ const cases = {
     await page.click('button:has-text("إثبات النتيجة")')
     ok((await page.locator('[role=dialog] .rows > li').count()) === 1, 'لا روابط بلا عنوان موقع اللجنة')
   },
+  async 'عام مكتمل: كل صف في الرئيسية يفتح نتيجته هو، ولا تتبدل بعد التحديث'({ page, enter, has, net, ok }) {
+    await enter(DB.fullYear, keys(DB.fullYear))
+    await has('[data-news=none]', 'اكتملت نتائج هذا العام', 'آخر ما نُشر: نتيجة المرحلة الثانية')
+    for (const [row, title] of [[1, 'نتيجة الفصل الأول'], [2, 'نتيجة الفصل الثاني'], [0, 'النتيجة السنوية']]) {
+      await page.click(`[data-row=year-${row}] button`)
+      await page.waitForSelector('[data-answer=pass]')
+      await has('.bar', title)
+      await page.goBack()
+      await page.waitForSelector('[data-news]')
+    }
+    // نتيجة جديدة تصل والطالب يقرأ غيرها: لا تنقله إليها
+    await page.click('[data-row=year-1] button')
+    const newer = structuredClone(DB.fullYear)
+    newer.records[0].items.at(-1).published_at = new Date().toISOString()
+    net.reply = (r) => r.fulfill({ json: { ok: true, data: newer } })
+    const before = net.me
+    await page.evaluate(() => window.dispatchEvent(new Event('online')))
+    await page.waitForSelector(`${NAV} .dot`)
+    ok(net.me === before + 1, 'حُدّثت البيانات')
+    await has('.bar', 'نتيجة الفصل الأول')
+    await page.click(`${NAV} button:has-text("النتائج")`)
+    await page.waitForFunction(() => document.querySelector('.bar').innerText.includes('السنوية'))
+  },
   async 'لا شيء منشور، وبلا سجل'({ page, enter, has, tab }) {
     await enter(DB.empty, [])
     await has('[data-news=none]', 'بانتظار نتيجة الفصل الأول', 'تظهر هنا فور نشرها')

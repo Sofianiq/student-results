@@ -4,7 +4,7 @@ import { AppealSheet } from '../components/Appeals'
 import { Frame, HideButton, PickerTitle } from '../components/Frame'
 import { Arch } from '../components/Gate'
 import { YearPicker } from '../components/RecordPicker'
-import { Block, Button, Count, IconButton, Row, Secret, Segmented, printPage } from '../components/ui'
+import { Block, Count, IconButton, Row, Secret, Segmented, printPage } from '../components/ui'
 import { CourseworkDocument } from '../documents/CourseworkDocument'
 import type { AppealResult } from '../lib/api'
 import { useShared } from '../lib/context'
@@ -55,7 +55,7 @@ export function Coursework({
             {item && (
               <>
                 <IconButton label="حفظ كشف السعي PDF" onClick={() => printPage(`سعي ${TERM_TEXT[term]} - ${rec.full_name}`)}>
-                  <Download className="size-[22px]" aria-hidden /> PDF
+                  <Download className="size-6" aria-hidden /> PDF
                 </IconButton>
                 <HideButton />
               </>
@@ -68,9 +68,7 @@ export function Coursework({
             <Arch eyebrow={`سعي ${TERM_TEXT[term]}`} headline={v.headline} data-coursework>
               {v.meta && (
                 <p className="num font-medium">
-                  <Secret hidden={hidden} width={150}>
-                    {v.meta}
-                  </Secret>
+                  <Secret hidden={hidden}>{v.meta}</Secret>
                 </p>
               )}
             </Arch>
@@ -86,9 +84,7 @@ export function Coursework({
                       end={
                         <span className="num" dir="ltr" role="img" aria-label={hidden ? 'السعي مخفي' : `السعي ${fmtNum(s.cw)} من ${s.max}`}>
                           <b className="inline-block text-right text-lg leading-none" style={{ minWidth: `${digits}ch` }}>
-                            <Secret hidden={hidden} width={34}>
-                              {fmtNum(s.cw)}
-                            </Secret>
+                            <Secret hidden={hidden}>{fmtNum(s.cw)}</Secret>
                           </b>{' '}
                           <span className="text-muted">/ {s.max}</span>
                         </span>
@@ -119,9 +115,9 @@ export function Coursework({
             <p className="num px-4 pt-4 text-center text-xs text-muted">معتمد من اللجنة الامتحانية · {fmtDate(item.published_at)}</p>
             {data.appeals_open && (
               <div className="px-4 pt-4">
-                <Button kind="quiet" className="w-full" icon={<Scale className="size-[22px]" aria-hidden />} onClick={() => setOpen('appeal')} data-appeal-open>
-                  طلب إعادة النظر في درجة
-                </Button>
+                <ul className="rows">
+                  <Row name="appeal" icon={<Scale className="size-6 shrink-0" aria-hidden />} title="طلب إعادة النظر في درجة" onClick={() => setOpen('appeal')} />
+                </ul>
               </div>
             )}
           </>

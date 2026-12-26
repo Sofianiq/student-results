@@ -1,4 +1,4 @@
-import { Check, Copy, Download, Hourglass, Minus, Scale, Share2, ShieldCheck } from 'lucide-react'
+import { BookOpen, Check, Copy, Download, Eye, Hourglass, Minus, Scale, Share2, ShieldCheck } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { AppealSheet } from '../components/Appeals'
 import { Frame, HideButton, PickerTitle } from '../components/Frame'
@@ -6,12 +6,12 @@ import { Arch } from '../components/Gate'
 import { Guide } from '../components/Guide'
 import { ResultPicker } from '../components/RecordPicker'
 import { Sheet } from '../components/Sheet'
-import { Block, Button, Count, Forward, Row, Secret, printPage } from '../components/ui'
+import { Block, Button, Count, Row, Secret, printPage } from '../components/ui'
 import { ResultDocument } from '../documents/ResultDocument'
 import type { AppealResult } from '../lib/api'
 import { useShared } from '../lib/context'
 import { NOUN, counted, fmtDate, formatCode, itemKey, keepNumber, stageLabel, yearLabel } from '../lib/format'
-import { latestPublished, latestResult, verifyUrl } from '../lib/logic'
+import { latestPublished, verifyUrl } from '../lib/logic'
 import type { Item, NewAppeal, PortalData, ResultRow, Scope, StudentRecord } from '../lib/types'
 import { RESULT_TEXT, TERM_TEXT, awaiting, resultName, resultView, rowNote, type ResultView } from '../lib/view'
 
@@ -20,28 +20,26 @@ type ResultItem = Extract<Item, { kind: 'results' }>
 export function Results({
   data,
   index,
-  onIndex,
+  scope,
+  onPick,
   seen,
   markSeen,
   onAppeal,
 }: {
   data: PortalData
   index: number
-  onIndex: (i: number) => void
+  scope: Scope
+  onPick: (index: number, scope: Scope) => void
   seen: Set<string>
   markSeen: (k: string[]) => void
   onAppeal: (a: NewAppeal) => Promise<AppealResult>
 }) {
   const rec = data.records[index]
-  const [choice, setChoice] = useState<{ id: string; scope: Scope } | null>(null)
-  const scope = choice?.id === rec.student_id ? choice.scope : (latestResult(rec)?.term ?? 0)
   const item = rec.items.find((x): x is ResultItem => x.kind === 'results' && x.term === scope)
   const [picking, setPicking] = useState(false)
   const pick = (i: number, s: Scope) => {
     setPicking(false)
-    setChoice({ id: data.records[i].student_id, scope: s })
-    onIndex(i)
-    window.scrollTo({ top: 0 })
+    onPick(i, s)
   }
 
   // تنفتح البوابة أول مرة تُفتح فيها نتيجة جديدة. يُحفظ ذلك قبل أن يجعلها العرض مقروءة
@@ -167,9 +165,7 @@ function ResultScreen({
                 title={v.failed.length && !hidden ? `مواد ${s.title} المجتازة` : s.title}
                 end={
                   (s.label || hidden) && (
-                    <Secret hidden={hidden} width={40}>
-                      {s.label}
-                    </Secret>
+                    <Secret hidden={hidden}>{s.label}</Secret>
                   )
                 }
               >
@@ -183,25 +179,14 @@ function ResultScreen({
         )}
         {item.term !== 0 && <p className="px-4 pt-3 text-muted">هذه نتيجة فصل واحد؛ والنتيجة النهائية من مواد الفصلين معاً.</p>}
 
-        <div className="grid gap-3 px-4 pt-7">
-          <button type="button" className="btn btn-quiet justify-start! text-start!" onClick={() => setOpen('proof')} aria-haspopup="dialog">
-            <ShieldCheck className="size-[22px] shrink-0" aria-hidden />
-            <span className="min-w-0 flex-1">
-              إثبات النتيجة
-              <small className="block text-xs font-normal text-muted">رمز التحقق، والمشاركة، وملف PDF</small>
-            </span>
-            <Forward />
-          </button>
-          {data.appeals_open && (
-            <Button kind="quiet" icon={<Scale className="size-[22px]" aria-hidden />} onClick={() => setOpen('appeal')} data-appeal-open>
-              طلب إعادة النظر في درجة
-            </Button>
-          )}
-          <Button kind="text" className="justify-self-center" onClick={() => setOpen('guide')}>
-            كيف تُقرأ النتيجة؟
-          </Button>
+        <div className="px-4 pt-8">
+          <ul className="rows">
+            <Row name="proof" icon={<ShieldCheck className={ICON} aria-hidden />} title="إثبات النتيجة" sub="رمز التحقق، والمشاركة، وملف PDF" onClick={() => setOpen('proof')} />
+            {data.appeals_open && <Row name="appeal" icon={<Scale className={ICON} aria-hidden />} title="طلب إعادة النظر في درجة" onClick={() => setOpen('appeal')} />}
+            <Row name="guide" icon={<BookOpen className={ICON} aria-hidden />} title="كيف تُقرأ النتيجة؟" onClick={() => setOpen('guide')} />
+          </ul>
         </div>
-        <p className="num px-4 pt-1 text-center text-xs text-muted">معتمدة من اللجنة الامتحانية · {fmtDate(item.published_at)}</p>
+        <p className="num px-4 pt-4 text-center text-xs text-muted">معتمدة من اللجنة الامتحانية · {fmtDate(item.published_at)}</p>
       </Frame>
       {open === 'proof' && <Proof data={data} rec={rec} item={item} onClose={close} />}
       {open === 'guide' && <Guide onClose={close} />}
@@ -211,42 +196,42 @@ function ResultScreen({
   )
 }
 
+const ICON = 'size-6 shrink-0'
+
 /** جواب «هل نجحت؟»: الحالة بأكبر خط، ثم التقدير العام والدور والوحدات. الهيكل نفسه لكل الحالات */
 function Answer({ v, statusText }: { v: ResultView; statusText: string }) {
-  const { hidden } = useShared()
+  const { hidden, toggleHidden } = useShared()
+  if (hidden)
+    return (
+      <Arch eyebrow="حالة الطالب" headline="النتيجة مخفية" data-hidden>
+        <Button kind="quiet" icon={<Eye className="size-6" aria-hidden />} onClick={toggleHidden}>
+          إظهار النتيجة
+        </Button>
+      </Arch>
+    )
   const Mark = v.passed ? Check : v.tone === 'fail' ? Minus : Hourglass
   // العبارة الطويلة («النتيجة غير مكتملة») ليست كلمة تملأ القوس
   const long = v.word.length > 6
   return (
-    <div className="arch arch-answer" data-answer={hidden ? undefined : v.tone}>
-      <span className={hidden ? 'answer-mark invisible' : 'answer-mark'} data-passed={v.passed} aria-hidden>
+    <div className="arch arch-answer" data-answer={v.tone}>
+      <span className="answer-mark" data-passed={v.passed} aria-hidden>
         <Mark className="size-5" strokeWidth={3} />
       </span>
-      <p className={long ? 'answer-word is-long' : 'answer-word'} aria-label={hidden ? 'الحالة مخفية' : `حالة الطالب: ${statusText}`}>
-        <Secret hidden={hidden} width={170}>
-          {v.word}
-          {v.qualifier && <span className="answer-qualifier">{v.qualifier}</span>}
-        </Secret>
+      <p className={long ? 'answer-word is-long' : 'answer-word'} role="heading" aria-level={2} aria-label={`حالة الطالب: ${statusText}`}>
+        {v.word}
+        {v.qualifier && <span className="answer-qualifier">{v.qualifier}</span>}
       </p>
-      <p className="font-medium">
-        <Secret hidden={hidden} width={200}>
-          {v.line}
-        </Secret>
-      </p>
+      <p className="font-medium">{v.line}</p>
       <dl className="facts">
-        {(v.grade || hidden) && (
+        {v.grade && (
           <div>
             <dt>التقدير العام</dt>
-            <dd>
-              <Secret hidden={hidden}>{v.grade}</Secret>
-            </dd>
+            <dd>{v.grade}</dd>
           </div>
         )}
         <div>
           <dt>الدور</dt>
-          <dd>
-            <Secret hidden={hidden}>{v.round}</Secret>
-          </dd>
+          <dd>{v.round}</dd>
         </div>
         <div>
           <dt>المجموع</dt>
@@ -292,19 +277,18 @@ function Proof({ data, rec, item, onClose }: { data: PortalData; rec: StudentRec
       /* أُلغيت المشاركة */
     }
   }
-  const icon = 'size-[22px] shrink-0'
   return (
     <Sheet title="إثبات النتيجة" onClose={onClose}>
-      <p className="num rounded-md border-[1.5px] border-edge py-3 text-center text-md font-bold" dir="ltr">
+      <p className="plate num" dir="ltr">
         {formatCode(rec.verify_code ?? '')}
       </p>
       <p className="py-2 text-xs text-muted">رمز التحقق. رابطه يفتح النتيجة في موقع اللجنة الامتحانية مباشرة، لأي جهة تريد التأكد منها.</p>
       <ul className="rows">
-        {link && typeof navigator.share === 'function' && <Row icon={<Share2 className={icon} aria-hidden />} title="مشاركة رابط التحقق" acts onClick={() => void share()} />}
-        {link && <Row icon={<Copy className={icon} aria-hidden />} title="نسخ رابط التحقق" acts onClick={() => void copy()} />}
-        {link && <Row icon={<ShieldCheck className={icon} aria-hidden />} title="فتح صفحة التحقق" href={link} />}
+        {link && typeof navigator.share === 'function' && <Row icon={<Share2 className={ICON} aria-hidden />} title="مشاركة رابط التحقق" acts onClick={() => void share()} />}
+        {link && <Row icon={<Copy className={ICON} aria-hidden />} title="نسخ رابط التحقق" acts onClick={() => void copy()} />}
+        {link && <Row icon={<ShieldCheck className={ICON} aria-hidden />} title="فتح صفحة التحقق" href={link} />}
         <Row
-          icon={<Download className={icon} aria-hidden />}
+          icon={<Download className={ICON} aria-hidden />}
           title="حفظ النتيجة PDF"
           sub="نسخة للاطلاع، عليها الختم ورمز QR"
           acts

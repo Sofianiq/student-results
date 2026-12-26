@@ -55,7 +55,7 @@ export function Sheet({ title, onClose, children }: { title: string; onClose: ()
         <header>
           <h2>{title}</h2>
           <IconButton label="إغلاق" onClick={onClose}>
-            <X className="size-[22px]" aria-hidden />
+            <X className="size-6" aria-hidden />
           </IconButton>
         </header>
         <div className="sheet-body">{children}</div>

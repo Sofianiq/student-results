@@ -72,16 +72,18 @@ export function Login({ onSignIn, notice, hash }: { onSignIn: (login: string, co
                 {error.help}
               </Notice>
             )}
-            <Button type="submit" busy={busy} icon={<LogIn className="flip size-[22px]" aria-hidden />}>
+            <Button type="submit" busy={busy} icon={<LogIn className="flip size-6" aria-hidden />}>
               دخول
             </Button>
           </form>
 
-          <p className="flex items-start gap-3 pt-5">
-            <QrCode className="mt-0.5 size-[22px] shrink-0 text-edge" aria-hidden />
-            <span>أو بمسح رمز QR المطبوع في البطاقة بكاميرا الهاتف: يفتح الحساب مباشرة.</span>
-          </p>
-          <p className="pt-2 ps-[34px] text-xs text-muted">نسيان الرمز: مقرر القسم يُصدر رمزاً جديداً.</p>
+          <div className="flex items-start gap-3 pt-5">
+            <QrCode className="size-6 shrink-0 text-edge" aria-hidden />
+            <div className="min-w-0">
+              <p>أو بمسح رمز QR المطبوع في البطاقة بكاميرا الهاتف: يفتح الحساب مباشرة.</p>
+              <p className="pt-2 text-xs text-muted">نسيان الرمز: مقرر القسم يُصدر رمزاً جديداً.</p>
+            </div>
+          </div>
 
           {isDemo && (
             <section className="mt-6 border-t border-line pt-4">

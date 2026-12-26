@@ -25,7 +25,7 @@ export function CodeField({ label, hint, invalid, ref, ...rest }: InputHTMLAttri
       <div className="field-wrap">
         <input autoCapitalize="none" autoCorrect="off" spellCheck={false} {...rest} id={id} ref={ref} className="field field-code" dir="ltr" type={show ? 'text' : 'password'} aria-invalid={invalid || undefined} />
         <button type="button" className="btn-icon text-muted" onClick={() => setShow(!show)} aria-label={show ? `إخفاء ${label}` : `إظهار ${label}`} aria-pressed={show}>
-          {show ? <EyeOff className="size-[22px]" aria-hidden /> : <Eye className="size-[22px]" aria-hidden />}
+          {show ? <EyeOff className="size-6" aria-hidden /> : <Eye className="size-6" aria-hidden />}
         </button>
       </div>
     </Labeled>

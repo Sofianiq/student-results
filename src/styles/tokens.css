@@ -123,9 +123,9 @@
   --font-weight-bold: 700;
 
   --radius-*: initial;
-  --radius-sm: 4px; /* قناع الإخفاء */
   --radius-md: 12px; /* الأزرار والحقول */
   --radius-lg: 20px; /* النافذة السفلية */
+  --radius-full: 999px; /* الوسم والعدد */
 
   --spacing: 4px;
 }

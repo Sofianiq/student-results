@@ -1,4 +1,4 @@
-import { CircleCheck } from 'lucide-react'
+import { ChevronDown, CircleCheck } from 'lucide-react'
 import { useEffect, useId, useState, type FormEvent } from 'react'
 import type { AppealResult } from '../lib/api'
 import { fmtDate, yearLabel } from '../lib/format'
@@ -56,7 +56,8 @@ export function AppealSheet({ data, rec, item, onCreate, onClose }: { data: Port
         </p>
         {data.appeals_note && <Notice>{data.appeals_note}</Notice>}
         <Labeled id={ids.subject} label="المادة">
-          <select id={ids.subject} className="field" value={subject} onChange={(e) => setSubject(e.target.value)} aria-invalid={error?.field === 'subject' || undefined}>
+          <div className="field-wrap">
+          <select id={ids.subject} className="field field-select" value={subject} onChange={(e) => setSubject(e.target.value)} aria-invalid={error?.field === 'subject' || undefined}>
             <option value="">اختيار المادة…</option>
             {appealSubjects(item).map((n) => {
               const pending = !!openAppealFor(data.appeals, k, n)
@@ -68,6 +69,8 @@ export function AppealSheet({ data, rec, item, onCreate, onClose }: { data: Port
               )
             })}
           </select>
+          <ChevronDown className="field-caret size-6" aria-hidden />
+          </div>
         </Labeled>
         <Labeled id={ids.reason} label="سبب الطلب" hint={<span className="num" dir="ltr">{length} / 1000</span>}>
           <textarea
@@ -121,8 +124,8 @@ export function AppealList({ data, seen, markSeen }: { data: PortalData; seen: S
               <li key={a.id} className="py-3" data-appeal-status={a.status}>
                 <div className="flex items-baseline justify-between gap-3">
                   <span className="min-w-0">
-                    {fresh.has(a.id) && <Tag>رد جديد</Tag>}
                     {a.subject_name}
+                    {fresh.has(a.id) && <Tag>رد جديد</Tag>}
                   </span>
                   <b className={`shrink-0 ${STATUS[a.status]}`}>{APPEAL_STATUS_TEXT[a.status]}</b>
                 </div>
@@ -132,7 +135,7 @@ export function AppealList({ data, seen, markSeen }: { data: PortalData; seen: S
                 </small>
                 <p className="pt-1 whitespace-pre-line text-muted">{a.reason}</p>
                 {a.response && (
-                  <div className="mt-2 border-s-[3px] border-edge ps-3">
+                  <div className="quote">
                     <b className="num block text-xs">رد اللجنة الامتحانية{a.handled_at ? ` · ${fmtDate(a.handled_at)}` : ''}</b>
                     <p className="whitespace-pre-line">{a.response}</p>
                   </div>

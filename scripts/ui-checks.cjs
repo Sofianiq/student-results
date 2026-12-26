@@ -219,7 +219,7 @@ const covered = () => {
       if (id === '5555555') {
         await sheet('إثبات النتيجة', 'button:has-text("إثبات النتيجة")')
         await sheet('كيف تُقرأ النتيجة', 'button:has-text("كيف تُقرأ")')
-        await sheet('طلب إعادة النظر', '[data-appeal-open]')
+        await sheet('طلب إعادة النظر', '[data-row=appeal] button')
         await page.evaluate(() => window.scrollTo(0, 0))
         await page.click('[aria-label="إخفاء الدرجات"]')
         await check('النتائج مخفية')

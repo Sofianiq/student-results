@@ -13,7 +13,7 @@ export function Frame({ bar, children, ...gate }: { bar: ReactNode; lit?: boolea
       <header className="bar">{bar}</header>
       {offline && (
         <p className="offline num" role="status">
-          <WifiOff className="size-[18px] shrink-0" aria-hidden />
+          <WifiOff className="size-5 shrink-0" aria-hidden />
           <span>
             {offline === 'server' ? 'تعذر التحديث مؤقتاً' : 'لا يوجد اتصال'}
             {syncedAt && ` · آخر تحديث ${fmtWhen(syncedAt)}`}
@@ -31,7 +31,7 @@ export function PickerTitle({ title, sub, onClick }: { title: string; sub: strin
     <h1>
       <button type="button" className="block min-h-(--touch) py-1" onClick={onClick} aria-haspopup="dialog">
         <span className="flex items-center gap-1">
-          {title} <ChevronDown className="size-[22px]" aria-hidden />
+          {title} <ChevronDown className="size-6" aria-hidden />
         </span>
         <small className="num block text-xs font-normal">{sub}</small>
       </button>
@@ -44,7 +44,7 @@ export function HideButton() {
   const { hidden, toggleHidden } = useShared()
   return (
     <IconButton label={hidden ? 'إظهار الدرجات' : 'إخفاء الدرجات'} aria-pressed={hidden} onClick={toggleHidden}>
-      {hidden ? <EyeOff className="size-[22px]" aria-hidden /> : <Eye className="size-[22px]" aria-hidden />}
+      {hidden ? <EyeOff className="size-6" aria-hidden /> : <Eye className="size-6" aria-hidden />}
     </IconButton>
   )
 }
@@ -64,7 +64,7 @@ export function TabBar({ tab, onTab, dots }: { tab: Tab; onTab: (t: Tab) => void
       {TABS.map(({ id, label, Icon }) => (
         <button key={id} type="button" onClick={() => onTab(id)} aria-current={id === tab ? 'page' : undefined}>
           <span className="relative flex">
-            <Icon className="size-[22px]" aria-hidden />
+            <Icon className="size-6" aria-hidden />
             {dots[id] && <i className="dot" />}
           </span>
           {label}
@@ -129,7 +129,7 @@ export function PullToRefresh() {
   if (y < 8) return null
   return (
     <div className="pull no-print" style={{ transform: `translateY(${y - PULL}px) rotate(${y * 3}deg)`, opacity: Math.min(1, y / PULL) }} aria-hidden>
-      <RefreshCw className="size-[22px]" />
+      <RefreshCw className="size-6" />
     </div>
   )
 }
