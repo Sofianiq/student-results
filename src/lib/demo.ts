@@ -6,10 +6,15 @@ export const DEMO_ACCOUNTS = [
   { login: '7654321', code: '12345678', hint: 'طالب مكمل' },
   { login: '1112223', code: '12345678', hint: 'نتيجة محجوبة' },
   { login: '4444444', code: '12345678', hint: 'أربع مراحل' },
+  { login: '5555555', code: '12345678', hint: 'نتيجة عام سابق' },
+  { login: '6666666', code: '12345678', hint: 'ناجح بالتحميل' },
+  { login: '8888888', code: '12345678', hint: 'راسب' },
 ]
 
 const ok = (name: string, units: number, label: string, note = 'ناجح'): ResultRow => ({ name, units, label, note, tone: 'ok' })
-const days = (n: number) => new Date(Date.now() - n * 86400_000).toISOString()
+const DAY = 86400_000
+/** قبل n يوم، ثابت طوال اليوم: تاريخ النشر جزء من علامة «جديد»، فلو تغيّر مع كل تحديث لعادت العلامة بلا سبب */
+const days = (n: number) => new Date((Math.floor(Date.now() / DAY) - n) * DAY).toISOString()
 
 const cw1: CourseworkSnapshot = {
   v: 1,
@@ -109,6 +114,76 @@ const carryTerm1: ResultSnapshot = {
   rank: null,
 }
 
+// نتيجة سنوية بعدد المواد الحقيقي للمرحلة الأولى (9 + 7)، بحالاتها الثلاث. التقدير العام للناجح وحده كما ينشره نظام اللجنة
+const STAGE1: { term: 1 | 2; rows: [name: string, units: number, label: string][] }[] = [
+  {
+    term: 1,
+    rows: [
+      ['تشريح الهيكل العظمي', 3, 'جيد جداً'],
+      ['الفيزياء العامة', 3, 'جيد'],
+      ['علم الفسلجة العام', 3, 'جيد'],
+      ['البايولوجي', 3, 'جيد جداً'],
+      ['الكيمياء العامة', 3, 'متوسط'],
+      ['مبادئ الحاسوب', 2, 'امتياز'],
+      ['حقوق الإنسان والديمقراطية', 2, 'جيد جداً'],
+      ['المصطلحات الطبية 1', 1, 'جيد'],
+      ['اللغة العربية 1', 1, 'امتياز'],
+    ],
+  },
+  {
+    term: 2,
+    rows: [
+      ['تشريح أجهزة الجسم', 3, 'جيد'],
+      ['فيزياء الذرة', 3, 'متوسط'],
+      ['علم الفسلجة الوظيفي', 3, 'جيد جداً'],
+      ['البايولوجي الإشعاعي', 4, 'جيد'],
+      ['أسس التمريض', 4, 'جيد جداً'],
+      ['المصطلحات الطبية 2', 1, 'جيد جداً'],
+      ['اللغة العربية 2', 1, 'جيد جداً'],
+    ],
+  },
+]
+
+const stage1Annual = (status: 'pass' | 'pass_carry' | 'fail', failed: string[] = []): ResultSnapshot => {
+  const sections = STAGE1.map(({ term, rows }) => ({
+    term,
+    label: rows.some(([name]) => failed.includes(name)) && status === 'fail' ? null : 'جيد',
+    units: rows.reduce((a, [, units]) => a + units, 0),
+    rows: rows.map(([name, units, label]): ResultRow =>
+      failed.includes(name) ? { name, units, label: 'ضعيف', note: status === 'fail' ? 'راسب' : 'محملة', tone: status === 'fail' ? 'fail' : 'carry' } : ok(name, units, label),
+    ),
+  }))
+  return {
+    v: 1,
+    scope: 0,
+    sections,
+    overallLabel: status === 'fail' ? null : 'جيد',
+    units: sections.reduce((a, x) => a + x.units, 0),
+    status,
+    statusText: { pass: 'ناجح', pass_carry: 'ناجح بالتحميل', fail: 'راسب' }[status],
+    failedTitle: status === 'fail' ? 'المواد الراسب فيها' : 'المواد المحملة',
+    failed,
+    round: failed.length ? 'الأول والثاني' : 'الأول',
+    rank: null,
+  }
+}
+
+/** بداية العام: تسع مواد لم يُرصد منها إلا السابعة */
+const cwStart: CourseworkSnapshot = {
+  v: 1,
+  subjects: [
+    { name: 'تقنيات الأجهزة الشعاعية التقليدية', units: 4, cw: null, max: 40 },
+    { name: 'تقنيات التصوير الشعاعي للأطراف العليا', units: 4, cw: null, max: 40 },
+    { name: 'فحوصات شعاعية خاصة للجهاز الهضمي والعظام', units: 4, cw: null, max: 40 },
+    { name: 'التشريح الشعاعي للرأس والأطراف العليا', units: 4, cw: null, max: 40 },
+    { name: 'أساسيات الفيزياء الشعاعية', units: 3, cw: null, max: 40 },
+    { name: 'أساسيات الوقاية من الإشعاع', units: 3, cw: null, max: 40 },
+    { name: 'تطبيقات الحاسوب', units: 2, cw: 38, max: 40 },
+    { name: 'جرائم نظام البعث في العراق', units: 2, cw: null, max: 40 },
+    { name: 'اللغة العربية 1', units: 1, cw: null, max: 40 },
+  ],
+}
+
 const record = (id: string, name: string, year: string, stage: number, items: StudentRecord['items']): StudentRecord => ({
   student_id: id,
   full_name: name,
@@ -169,6 +244,18 @@ export function demoData(login: string): PortalData {
       record('demo0004s3', name, '2025-2026', 3, [{ term: 0, kind: 'results', published_at: days(300), data: annual('ناجح') }]),
       record('demo0004s2', name, '2024-2025', 2, [{ term: 0, kind: 'results', published_at: days(660), data: annual('ناجح (الدور الثاني)') }]),
       record('demo0004s1', name, '2023-2024', 1, [{ term: 0, kind: 'results', published_at: days(1020), data: annual('ناجح') }]),
+    ])
+  }
+  if (login === '5555555' || login === '6666666' || login === '8888888') {
+    // نُشرت نتيجة العام السابق، والعام الحالي بلا نتيجة بعد وسعيه في أوله
+    const [id, name, stage, annual] = {
+      '5555555': ['demo0005', 'سارة أحمد جواد التميمي', 2, stage1Annual('pass')] as const,
+      '6666666': ['demo0006', 'حيدر عباس فاضل الربيعي', 2, stage1Annual('pass_carry', ['الكيمياء العامة', 'فيزياء الذرة'])] as const,
+      '8888888': ['demo0008', 'مريم خالد إبراهيم الدليمي', 1, stage1Annual('fail', ['الفيزياء العامة', 'الكيمياء العامة', 'علم الفسلجة العام', 'فيزياء الذرة', 'البايولوجي الإشعاعي'])] as const,
+    }[login]
+    return base(login, [
+      record(`${id}now`, name, '2026-2027', stage, [{ term: 1, kind: 'coursework', published_at: days(3), data: cwStart }]),
+      record(`${id}prev`, name, '2025-2026', 1, [{ term: 0, kind: 'results', published_at: days(2), data: annual }]),
     ])
   }
   if (login === '1112223') {
