@@ -25,8 +25,10 @@ export default defineConfig({
         scope: './',
         display: 'standalone',
         orientation: 'portrait',
-        // لون الحقل، ولون الصفحة (src/styles/tokens.css)
-        theme_color: '#064a33',
+        // بلا لون عمداً: أندرويد يرسم به شريطه السفلي، وهو واحد للوضعين ويثبت منذ التثبيت. وبلا لون يتبع الشريط وضع الهاتف،
+        // والشريط العلوي من <meta name="theme-color">. تُكتب undefined صراحةً وإلا وضعت الأداة لوناً من عندها (وتنبيهها عند البناء غير دقيق)
+        theme_color: undefined,
+        // شاشة الإقلاع: لون الحقل (src/styles/tokens.css)
         background_color: '#064a33',
         icons: [
           { src: 'icon-192.png', sizes: '192x192', type: 'image/png' },
