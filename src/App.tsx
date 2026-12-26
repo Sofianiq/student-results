@@ -3,7 +3,7 @@ import { useCallback, useEffect, useMemo, useState, useSyncExternalStore, type R
 import { Empty, Logo, Spinner, cx } from './components/ui'
 import { useTheme } from './lib/device'
 import { annKey, fmtDateTime, itemKey } from './lib/format'
-import { parseLoginHash, unseenAnswers } from './lib/logic'
+import { latestPublished, parseLoginHash, unseenAnswers } from './lib/logic'
 import { useSession } from './lib/store'
 import { Account } from './views/Account'
 import { Coursework } from './views/Coursework'
@@ -31,6 +31,8 @@ export default function App() {
   const hash = useSyncExternalStore(subscribeHash, () => window.location.hash)
   const tab = tabOf(hash)
   const [index, setIndex] = useState(0)
+  // عام النتائج مستقل عن عام السعي: فتح نتيجة عام سابق لا ينقل شاشة السعي إليه. null = آخر نتيجة منشورة
+  const [resultIndex, setResultIndex] = useState<number | null>(null)
 
   const go = useCallback((t: Tab) => {
     window.location.hash = `#/${t}`
@@ -42,6 +44,22 @@ export default function App() {
   useEffect(() => {
     if (index !== safeIndex) setIndex(safeIndex)
   }, [index, safeIndex])
+
+  const latest = latestPublished(records, s.seen)
+  // النتيجة المحجوبة للعام الحالي تتقدم على نتيجة قديمة سبق أن اطّلع عليها الطالب
+  const firstResult = !latest || (records[0].withheld && !latest.fresh) ? 0 : latest.index
+  const safeResult = resultIndex != null && resultIndex < records.length ? resultIndex : firstResult
+  // يثبت العام عند فتح النتائج: بعد الاطلاع على نتيجة قد تصبح «آخر نتيجة» غيرها، فلا يتبدل ما يقرؤه الطالب
+  useEffect(() => {
+    if (tab === 'results' && records.length && resultIndex !== safeResult) setResultIndex(safeResult)
+  }, [tab, records.length, resultIndex, safeResult])
+  const openResult = useCallback(
+    (i: number) => {
+      setResultIndex(i)
+      go('results')
+    },
+    [go],
+  )
 
   // عناصر منشورة لم يفتحها الطالب بعد (نقطة ذهبية على التبويب)
   const announcements = s.data?.announcements
@@ -74,8 +92,12 @@ export default function App() {
         toggleTheme={theme.toggle}
         onSignIn={async (login, code) => {
           const r = await s.signIn(login, code)
-          // بعد الدخول يبدأ الطالب دائماً من الصفحة الرئيسية
-          if (r.ok) window.location.hash = '#/home'
+          // بعد الدخول يبدأ الطالب دائماً من الصفحة الرئيسية، بلا عام اختاره طالب قبله على الجهاز
+          if (r.ok) {
+            setIndex(0)
+            setResultIndex(null)
+            window.location.hash = '#/home'
+          }
           return r
         }}
       />
@@ -135,11 +157,11 @@ export default function App() {
             راجع مقرر قسمك للتأكد من تسجيلك في السنة الدراسية الحالية.
           </Empty>
         ) : tab === 'home' ? (
-          <Home data={data} seen={s.seen} markSeen={s.markSeen} syncedAt={s.syncedAt} go={go} />
+          <Home data={data} seen={s.seen} markSeen={s.markSeen} syncedAt={s.syncedAt} go={go} openResult={openResult} />
         ) : tab === 'coursework' ? (
           <Coursework data={data} index={safeIndex} onIndex={setIndex} seen={s.seen} markSeen={s.markSeen} onAppeal={s.createAppeal} />
         ) : tab === 'results' ? (
-          <Results data={data} index={safeIndex} onIndex={setIndex} seen={s.seen} markSeen={s.markSeen} onAppeal={s.createAppeal} />
+          <Results data={data} index={safeResult} onIndex={setResultIndex} seen={s.seen} markSeen={s.markSeen} onAppeal={s.createAppeal} />
         ) : (
           <Account
             data={data}
@@ -149,10 +171,7 @@ export default function App() {
             onSignOut={() => void s.signOut()}
             seen={s.seen}
             markSeen={s.markSeen}
-            onOpenRecord={(i) => {
-              setIndex(i)
-              go('results')
-            }}
+            onOpenRecord={openResult}
           />
         )}
       </main>
@@ -166,7 +185,8 @@ export default function App() {
               <button
                 key={t.id}
                 type="button"
-                onClick={() => go(t.id)}
+                // النقطة على «النتائج» تقود إلى النتيجة التي لم تُفتح، في أي عام كانت
+                onClick={() => (t.id === 'results' && latest?.fresh ? openResult(latest.index) : go(t.id))}
                 aria-current={active ? 'page' : undefined}
                 className={cx('relative flex flex-1 flex-col items-center gap-0.5 rounded-2xl py-2 text-[11px] font-semibold transition', active ? 'bg-navy text-white dark:bg-gold dark:text-[#1a1407]' : 'text-muted')}
               >

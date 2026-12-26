@@ -1,4 +1,5 @@
 // منطق العرض الخالص (قابل للاختبار): ملخص السعي، رسالة النتيجة، رابط التحقق، الدخول المباشر من رمز QR
+import { itemKey } from './format'
 import type { Appeal, AppealKind, CourseworkSnapshot, Item, ResultSnapshot, Scope, StudentRecord } from './types'
 
 export interface CourseworkSummary {
@@ -102,6 +103,27 @@ export const currentRecord = (records: StudentRecord[]): StudentRecord | undefin
 export function latestResult(r: StudentRecord) {
   const res = r.items.filter((x) => x.kind === 'results')
   return res.find((x) => x.term === 0) ?? res.find((x) => x.term === 2) ?? res.find((x) => x.term === 1)
+}
+
+export interface LatestPublished {
+  /** موضع سجل السنة في سجلات الطالب */
+  index: number
+  rec: StudentRecord
+  item: Extract<Item, { kind: 'results' }>
+  /** لم يفتحها الطالب بعد */
+  fresh: boolean
+}
+
+/**
+ * آخر نتيجة منشورة للطالب في أي عام: ما لم يفتحه يتقدم، ثم العام الأحدث (السجلات مرتبة من الأحدث).
+ * لا يُرتَّب بتاريخ النشر: قد تنشر اللجنة نتائج سنوات سابقة بعد نتيجة العام الحالي أو تعيد نشرها.
+ */
+export function latestPublished(records: StudentRecord[], seen: Set<string>): LatestPublished | undefined {
+  const all = records.flatMap<LatestPublished>((rec, index) => {
+    const item = latestResult(rec)
+    return item?.kind === 'results' ? [{ index, rec, item, fresh: !seen.has(itemKey(rec, item)) }] : []
+  })
+  return all.find((x) => x.fresh) ?? all[0]
 }
 
 // ---------- طلبات إعادة النظر ----------

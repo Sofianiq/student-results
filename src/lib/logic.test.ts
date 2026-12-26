@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { demoData } from './demo'
-import { formatCode, latinDigits, shortName, timeAgo } from './format'
-import { appealKey, appealSubjects, courseworkSummary, gradeTally, latestResult, openAppealFor, parseLoginHash, resultMessage, unseenAnswers, verifyUrl } from './logic'
+import { formatCode, itemKey, latinDigits, shortName, timeAgo } from './format'
+import { appealKey, appealSubjects, courseworkSummary, gradeTally, latestPublished, latestResult, openAppealFor, parseLoginHash, resultMessage, unseenAnswers, verifyUrl } from './logic'
 import type { Appeal, ResultSnapshot } from './types'
 
 const result = (status: string, statusText = ''): ResultSnapshot => ({ v: 1, scope: 1, sections: [], overallLabel: null, units: 0, status, statusText, failedTitle: '', failed: [], round: 'الأول', rank: null })
@@ -11,6 +11,26 @@ describe('portal logic', () => {
     const s = courseworkSummary({ v: 1, subjects: [{ name: 'أ', units: 3, cw: 32, max: 40 }, { name: 'ب', units: 2, cw: 27, max: 30 }, { name: 'ج', units: 2, cw: null, max: 30 }] })
     expect(s).toEqual({ count: 3, recorded: 2, sum: 59, max: 70, ratio: 59 / 70 })
     expect(courseworkSummary({ v: 1, subjects: [] }).ratio).toBeNull()
+  })
+
+  it('آخر نتيجة منشورة في أي عام: غير المفتوحة أولاً ثم العام الأحدث', () => {
+    const none = new Set<string>()
+    const keys = (d: ReturnType<typeof demoData>) => new Set(d.records.flatMap((r) => r.items.map((it) => itemKey(r, it))))
+    // العام الحالي بلا نتيجة: نتيجة العام السابق، وهي جديدة حتى يفتحها، ثم تبقى معروضة
+    const prev = demoData('5555555')
+    expect(latestPublished(prev.records, none)).toMatchObject({ index: 1, fresh: true, item: { term: 0 } })
+    expect(latestPublished(prev.records, keys(prev))).toMatchObject({ index: 1, fresh: false })
+    // العام الحالي له نتيجة: لا يتغير ما كان يُعرض
+    const both = demoData('1234567')
+    expect(latestPublished(both.records, keys(both))).toMatchObject({ index: 0, item: { term: 1 } })
+    // نُشرت نتيجة عام سابق بعد أن اطّلع الطالب على نتيجة العام الحالي: الجديدة تتقدم
+    const seen = keys(both)
+    seen.delete(itemKey(both.records[1], both.records[1].items[0]))
+    expect(latestPublished(both.records, seen)).toMatchObject({ index: 1, fresh: true })
+    // نُشرت كل السنوات السابقة دفعة واحدة: الأحدث عاماً أولاً
+    expect(latestPublished(demoData('4444444').records.slice(1), none)?.rec.year).toBe('2025-2026')
+    // لا نتيجة في أي عام
+    expect(latestPublished(demoData('1112223').records, none)).toBeUndefined()
   })
 
   it('congratulates passers and encourages the rest', () => {

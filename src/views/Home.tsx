@@ -3,7 +3,7 @@ import { useEffect, useState } from 'react'
 import { InstallCard } from '../components/InstallCard'
 import { Credit, Ring, cx } from '../components/ui'
 import { SCOPE_LABEL, SHIFT_LABEL, annKey, fmtNum, itemKey, shortName, stageLabel, timeAgo, yearLabel } from '../lib/format'
-import { APPEAL_STATUS_TEXT, courseworkSummary, isPassing, latestResult, resultMessage, unseenAnswers } from '../lib/logic'
+import { APPEAL_STATUS_TEXT, courseworkSummary, isPassing, latestPublished, resultMessage, unseenAnswers } from '../lib/logic'
 import type { Announcement, PortalData } from '../lib/types'
 import type { Tab } from '../App'
 
@@ -12,7 +12,22 @@ const HIDE_CODE_TIP = 'portal.tip.code'
 /** تحية حسب وقت اليوم */
 const greeting = (h = new Date().getHours()) => (h >= 4 && h < 12 ? 'صباح الخير' : h >= 12 && h < 17 ? 'أهلاً بك' : 'مساء الخير')
 
-export function Home({ data, seen, markSeen, syncedAt, go }: { data: PortalData; seen: Set<string>; markSeen: (k: string[]) => void; syncedAt: string | null; go: (t: Tab) => void }) {
+export function Home({
+  data,
+  seen,
+  markSeen,
+  syncedAt,
+  go,
+  openResult,
+}: {
+  data: PortalData
+  seen: Set<string>
+  markSeen: (k: string[]) => void
+  syncedAt: string | null
+  go: (t: Tab) => void
+  /** يفتح نتيجة سنة بعينها (موضعها في السجلات) */
+  openResult: (index: number) => void
+}) {
   // الإعلانات الجديدة تبقى موسومة «جديد» طوال هذه الزيارة، ثم تُسجَّل مقروءة
   const [newAnn, setNewAnn] = useState<Set<string>>(() => new Set())
   useEffect(() => {
@@ -22,10 +37,17 @@ export function Home({ data, seen, markSeen, syncedAt, go }: { data: PortalData;
     markSeen(unseen.map(annKey))
   }, [data.announcements, seen, markSeen])
   const rec = data.records[0]
-  const result = latestResult(rec)
+  // آخر نتيجة منشورة في أي عام، لا في العام الحالي وحده؛ ونتيجة عام سابق يُذكر معها عامها ومرحلتها
+  const latest = latestPublished(data.records, seen)
+  const result = latest?.item
+  const earlier = latest && latest.index > 0 && (
+    <>
+      {stageLabel(latest.rec.stage)} <span className="whitespace-nowrap">{yearLabel(latest.rec.year)}</span>
+    </>
+  )
   const cw = [...rec.items].reverse().find((x) => x.kind === 'coursework')
   const cwSum = cw && cw.kind === 'coursework' ? courseworkSummary(cw.data) : null
-  const msg = result && result.kind === 'results' ? resultMessage(result.data) : null
+  const msg = result ? resultMessage(result.data) : null
   const [tip, setTip] = useState(() => {
     try {
       return !data.account.code_changed && localStorage.getItem(HIDE_CODE_TIP) !== '1'
@@ -41,7 +63,7 @@ export function Home({ data, seen, markSeen, syncedAt, go }: { data: PortalData;
       /* ignore */
     }
   }
-  const isNew = (it: { term: number; kind: string; published_at: string } | undefined) => !!it && !seen.has(itemKey(rec, it))
+  const newCw = !!cw && !seen.has(itemKey(rec, cw))
   const answers = unseenAnswers(data.appeals, seen)
 
   return (
@@ -62,7 +84,7 @@ export function Home({ data, seen, markSeen, syncedAt, go }: { data: PortalData;
 
       {/* نتيجة محجوبة مؤقتاً */}
       {rec.withheld && (
-        <button type="button" onClick={() => go('results')} className="card rise flex w-full items-center gap-4 p-5 text-start">
+        <button type="button" onClick={() => openResult(0)} className="card rise flex w-full items-center gap-4 p-5 text-start">
           <div className="flex size-14 shrink-0 items-center justify-center rounded-2xl bg-warn-soft text-warn">
             <EyeOff className="size-7" />
           </div>
@@ -91,10 +113,11 @@ export function Home({ data, seen, markSeen, syncedAt, go }: { data: PortalData;
       )}
 
       {/* أحدث نتيجة */}
-      {result && result.kind === 'results' && msg && (
+      {latest && result && msg && (
         <button
           type="button"
-          onClick={() => go('results')}
+          onClick={() => openResult(latest.index)}
+          data-latest-result
           className={cx(
             'rise relative block w-full overflow-hidden rounded-3xl p-5 text-start',
             isPassing(result.data.status) ? 'shine border border-gold/50 bg-gradient-to-l from-gold-soft to-surface' : 'card',
@@ -107,9 +130,10 @@ export function Home({ data, seen, markSeen, syncedAt, go }: { data: PortalData;
             <div className="min-w-0 flex-1">
               <div className="flex items-center gap-2 text-xs text-muted">
                 {result.term === 0 ? 'النتيجة السنوية' : `نتيجة ${SCOPE_LABEL[result.term]}`} · {timeAgo(result.published_at)}
-                {isNew(result) && <span className="chip bg-gold text-[#1a1407]">جديد</span>}
+                {latest.fresh && <span className="chip bg-gold text-[#1a1407]">جديد</span>}
               </div>
               <div className={cx('display text-2xl', isPassing(result.data.status) ? 'text-gold-text' : 'text-ink')}>{msg.headline}</div>
+              {earlier && <div className="tabular text-sm font-semibold text-ink">{earlier}</div>}
               <div className="text-sm text-muted">اضغط لعرض نتيجتك كاملة</div>
             </div>
             <ChevronLeft className="size-5 shrink-0 text-faint" />
@@ -120,7 +144,7 @@ export function Home({ data, seen, markSeen, syncedAt, go }: { data: PortalData;
       {/* لمحة سريعة */}
       <div className="grid grid-cols-2 gap-3">
         <button type="button" onClick={() => go('coursework')} className="card rise relative p-4 text-start">
-          {isNew(cw) && <span className="chip absolute top-3 bg-gold text-[#1a1407]" style={{ insetInlineEnd: 12 }}>جديد</span>}
+          {newCw && <span className="chip absolute top-3 bg-gold text-[#1a1407]" style={{ insetInlineEnd: 12 }}>جديد</span>}
           <div className="mb-3 flex size-10 items-center justify-center rounded-xl bg-navy-soft text-navy-text">
             <ClipboardList className="size-5" />
           </div>
@@ -141,12 +165,12 @@ export function Home({ data, seen, markSeen, syncedAt, go }: { data: PortalData;
             <div className="mt-1 text-sm text-muted">لم يُنشر بعد</div>
           )}
         </button>
-        <button type="button" onClick={() => go('results')} className="card rise relative p-4 text-start">
+        <button type="button" onClick={() => openResult(latest && !rec.withheld ? latest.index : 0)} className="card rise relative p-4 text-start" data-results-tile>
           <div className="mb-3 flex size-10 items-center justify-center rounded-xl bg-gold-soft text-gold-text">
             <Award className="size-5" />
           </div>
           <div className="font-bold">النتائج</div>
-          {result && result.kind === 'results' ? (
+          {result && !rec.withheld ? (
             <div className="mt-2 text-xs leading-relaxed text-muted">
               <div className="text-sm font-bold text-ink">{result.data.statusText}</div>
               {result.data.overallLabel && (
@@ -154,6 +178,7 @@ export function Home({ data, seen, markSeen, syncedAt, go }: { data: PortalData;
                   التقدير العام: <b className="text-gold-text">{result.data.overallLabel}</b>
                 </div>
               )}
+              {earlier && <div className="tabular">{earlier}</div>}
             </div>
           ) : (
             <div className="mt-1 text-sm text-muted">{rec.withheld ? 'محجوبة مؤقتاً' : 'لم تُعلن بعد'}</div>
