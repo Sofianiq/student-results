@@ -53,8 +53,9 @@ async function main() {
   log('sign in → home with greeting, congratulation teaser, coursework/results tiles, announcements')
 
   await tab('السعي')
-  await page.waitForSelector('text=مجموع السعي المرصود')
+  await page.waitForSelector('[data-cw-summary]:has-text("رُصدت 6 من 7 مواد")')
   const cw = await page.locator('main').innerText()
+  assert(!cw.includes('مجموع السعي المرصود') && !cw.includes('187') && !cw.includes('%'), 'no total and no percentage before every subject is recorded')
   assert(cw.includes('التشريح الشعاعي للرأس والأطراف العليا') && cw.includes('32') && cw.includes('السعي من 40'), 'coursework total per subject')
   assert(cw.includes('لم يُرصد بعد'), 'unrecorded coursework marked')
   assert(!/نظري|عملي/.test(cw), 'no theory/practical breakdown')
@@ -63,6 +64,7 @@ async function main() {
   await page.emulateMedia({ media: 'print' })
   const cwSheet = await page.locator('article.print-area').innerText()
   assert(cwSheet.includes('كشف السعي الفصلي') && cwSheet.includes('علي حسين') && !/نظري|عملي/.test(cwSheet), 'printable coursework statement')
+  assert(cwSheet.includes('رُصدت 6 من 7 مواد') && !cwSheet.includes('187'), 'the statement gives no total either')
   assert((await page.locator('article.print-area img.seal').count()) === 1, 'seal on the printed coursework statement')
   const cwPdf = await page.pdf({ format: 'A4', printBackground: true })
   assert((cwPdf.toString('latin1').match(/\/Type\s*\/Page[^s]/g) || []).length === 1, 'coursework statement fits one page')
@@ -152,7 +154,11 @@ async function main() {
   await page.waitForSelector('text=المواد المكمل فيها')
   assert((await page.locator('article').innerText()).includes('الفيزياء الشعاعية'), 'carried subjects listed')
   await shot('06-carry')
-  log('QR sign-in switches to the scanned card; carry result lists the subjects')
+  await tab('السعي')
+  await page.waitForSelector('[data-cw-summary]:has-text("مجموع السعي المرصود")')
+  assert((await page.locator('[data-cw-summary]').innerText()).includes('من 7 مواد') && (await page.locator('main .hero [role=img]').count()) === 1, 'the total returns once every subject is recorded')
+  await tab('النتائج')
+  log('QR sign-in switches to the scanned card; carry result lists the subjects; full coursework shows its total')
 
   // طلب إعادة النظر في درجة مادة: من النتيجة، مع التحقق من السبب ومنع الطلب المكرر، ثم متابعته في «حسابي»
   await page.click('[data-appeal-open]')
@@ -207,11 +213,51 @@ async function main() {
   assert(held.includes('النتيجة محجوبة مؤقتاً') && !held.includes('رمز التحقق') && !held.includes('التقدير العام'), 'withheld result shows no grades and no verification code')
   assert((await page.locator('main article').count()) === 0 && (await page.locator('main [role=tab]').count()) === 0, 'no result sheet for a withheld result')
   await tab('السعي')
-  await page.waitForSelector('text=مجموع السعي المرصود')
+  await page.waitForSelector('[data-cw-summary]:has-text("رُصدت 6 من 7 مواد")')
   await tab('حسابي')
   await page.waitForSelector('text=محجوبة مؤقتاً')
   await shot('06b-withheld')
   log('withheld result: notice with the committee note, no grades, coursework still available')
+
+  // نتيجة العام السابق منشورة والعام الحالي بلا نتيجة: على هاتف 360×800، والطالب لم يفتحها بعد
+  const phone = page.viewportSize()
+  await page.setViewportSize({ width: 360, height: 800 })
+  /** أسفل عنصر، ورأس الشريط السفلي الذي يغطي ما تحته: ما فوقه ظاهر دون تمرير */
+  const visible = (sel) => page.locator(sel).first().evaluate((el) => window.scrollY === 0 && el.getBoundingClientRect().bottom <= document.querySelector('nav[aria-label="التنقل"]').getBoundingClientRect().top)
+  const unopened = async (id) => {
+    await page.goto(`${BASE}#/login?u=${id}&c=12345678`)
+    await page.waitForFunction((x) => JSON.parse(localStorage.getItem('portal.data') || 'null')?.account.login_id === x, id)
+    await page.evaluate(() => localStorage.setItem('portal.seen', '[]'))
+    await page.reload()
+    await page.waitForSelector('[data-latest-result]')
+  }
+  await unopened('5555555')
+  const prevHome = await page.locator('main').innerText()
+  assert(!prevHome.includes('لم تُعلن بعد') && prevHome.includes('المرحلة الأولى 2025 – 2026'), 'home shows the latest published result with its year, not "not announced"')
+  assert((await page.locator('[data-latest-result]').innerText()).includes('جديد') && (await visible('[data-latest-result]')), 'the unopened result is flagged and visible without scrolling')
+  assert(prevHome.includes('رُصدت 1 من 9 مواد') && !prevHome.includes('%') && !prevHome.includes('38 من 40'), 'one recorded subject out of nine is not shown as a total')
+  await shot('06d-home-previous-year')
+  await page.click('[data-latest-result]')
+  await page.waitForSelector('article:has-text("النتيجة السنوية")')
+  assert((await page.locator('main [role=tablist][aria-label="المرحلة الدراسية"] [aria-selected=true]').innerText()).includes('2025'), 'one tap opens the published year itself')
+  assert(await visible('[data-result-status] >> text=حالة الطالب: ناجح'), 'the student status is visible without scrolling')
+  assert(await visible('[data-result-status] >> text=التقدير العام: جيد'), 'the overall grade is visible without scrolling')
+  await shot('06e-result-first-screen')
+  await tab('السعي')
+  await page.waitForSelector('[data-cw-summary]:has-text("رُصدت 1 من 9 مواد")')
+  assert((await page.locator('main .hero [role=img]').count()) === 0, 'no overall ring for incomplete coursework, and the coursework tab stays on the current year')
+  await tab('الرئيسية')
+  await page.waitForSelector('[data-latest-result]')
+  assert(!(await page.locator('[data-latest-result]').innerText()).includes('جديد'), 'an opened result stays on the home page, no longer flagged')
+  // والوصول من الشريط السفلي يقود إلى النتيجة نفسها، لكل حالة
+  for (const [id, status] of [['6666666', 'ناجح بالتحميل'], ['8888888', 'راسب']]) {
+    await unopened(id)
+    await tab('النتائج')
+    await page.waitForSelector('article:has-text("النتيجة السنوية")')
+    assert(await visible(`[data-result-status] >> text=حالة الطالب: ${status}`), `status "${status}" is visible without scrolling`)
+  }
+  await page.setViewportSize(phone)
+  log('previous-year result: shown on home, opened in one tap with status and grade on the first screen; coursework progress without a misleading total')
 
   // طالب في المرحلة الرابعة: كل مراحله ظاهرة في صف واحد ويتنقل بينها ليرى نتيجة كل سنة
   await page.goto(`${BASE}#/login?u=4444444&c=12345678`)
