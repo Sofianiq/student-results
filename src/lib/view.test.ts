@@ -5,7 +5,7 @@ import { appealKey } from './logic'
 import type { PortalData, ResultSnapshot } from './types'
 import { awaiting, courseworkView, freshOf, newsOf, resultStatus, resultView, rowNote, thisYear } from './view'
 
-const plain = (s: string | null | undefined) => (s ?? '').replace(/\u00a0/g, ' ')
+const plain = (s: string | null | undefined) => (s ?? '').replace(/\u2060/g, '').replace(/\u00a0/g, ' ')
 const all = (d: PortalData) => new Set([...d.records.flatMap((r) => r.items.map((it) => itemKey(r, it))), ...d.announcements.map(annKey), ...(d.appeals ?? []).map(appealKey)])
 const none = new Set<string>()
 const without = (s: Set<string>, part: string) => new Set([...s].filter((k) => !k.includes(part)))

@@ -17,6 +17,7 @@ export function ResultDocument({ data, rec, result, publishedAt }: { data: Porta
       publishedAt={publishedAt}
       facts={[['الدور', result.round]]}
       verify
+      open={v.tone === 'open' ? v.line : undefined}
       rows={Math.max(0, ...result.sections.map((s) => s.rows.length))}
       panel={
         <div className="doc-panel" data-open={v.tone === 'open'}>

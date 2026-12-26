@@ -1,7 +1,7 @@
 import { Award, ChevronDown, ClipboardList, Eye, EyeOff, Home as HomeIcon, RefreshCw, UserRound, WifiOff } from 'lucide-react'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { useShared } from '../lib/context'
-import { fmtDateTime } from '../lib/format'
+import { fmtWhen } from '../lib/format'
 import { Gate } from './Gate'
 import { IconButton, Spinner } from './ui'
 
@@ -15,7 +15,8 @@ export function Frame({ bar, children, ...gate }: { bar: ReactNode; lit?: boolea
         <p className="offline num" role="status">
           <WifiOff className="size-[18px] shrink-0" aria-hidden />
           <span>
-            {offline === 'server' ? 'تعذر التحديث مؤقتاً' : 'لا يوجد اتصال'}. المعروض آخر نسخة محفوظة{syncedAt ? `: ${fmtDateTime(syncedAt)}` : ''}
+            {offline === 'server' ? 'تعذر التحديث مؤقتاً' : 'لا يوجد اتصال'}
+            {syncedAt && ` · آخر تحديث ${fmtWhen(syncedAt)}`}
           </span>
         </p>
       )}

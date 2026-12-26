@@ -65,7 +65,7 @@ export function Login({ onSignIn, notice, hash }: { onSignIn: (login: string, co
             }}
           >
             <DigitsField value={login} onChange={setLogin} onComplete={() => codeRef.current?.focus()} invalid={error?.field === 'login' || error?.field === 'both'} />
-            <CodeField ref={codeRef} label="الرمز السري" autoComplete="current-password" value={code} onChange={(e) => setCode(e.target.value)} invalid={error?.field === 'code' || error?.field === 'both'} />
+            <CodeField ref={codeRef} label="الرمز السري" autoComplete="current-password" enterKeyHint="go" value={code} onChange={(e) => setCode(e.target.value)} invalid={error?.field === 'code' || error?.field === 'both'} />
             {error && (
               <Notice tone="bad" role="alert">
                 <b className="block">{error.text}</b>

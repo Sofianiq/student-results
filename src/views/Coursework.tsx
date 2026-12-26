@@ -39,6 +39,8 @@ export function Coursework({
   }, [key, markSeen])
 
   const v = item && courseworkView(item.data)
+  // عمود الدرجات بعرض أطول قيمة فيه، فتصطف الأرقام و«‎/ 40»
+  const digits = Math.max(2, ...(v?.recorded.map((s) => fmtNum(s.cw).length) ?? []))
   const terms = (
     <div className="px-4 pt-4">
       <Segmented<Term> label="الفصل الدراسي" value={term} onChange={(t) => setChoice({ id: rec.student_id, term: t })} options={([1, 2] as const).map((t) => ({ value: t, label: TERM_TEXT[t] }))} />
@@ -83,7 +85,7 @@ export function Coursework({
                       sub={s.units == null ? null : counted(s.units, NOUN.unit)}
                       end={
                         <span className="num" dir="ltr" role="img" aria-label={hidden ? 'السعي مخفي' : `السعي ${fmtNum(s.cw)} من ${s.max}`}>
-                          <b className="inline-block min-w-[2ch] text-right text-lg leading-none">
+                          <b className="inline-block text-right text-lg leading-none" style={{ minWidth: `${digits}ch` }}>
                             <Secret hidden={hidden} width={34}>
                               {fmtNum(s.cw)}
                             </Secret>

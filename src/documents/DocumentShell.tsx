@@ -1,5 +1,6 @@
 import qrcode from 'qrcode-generator'
 import { useMemo, type CSSProperties, type ReactNode } from 'react'
+import { createPortal } from 'react-dom'
 import { SHIFT_LABEL, fmtDate, formatCode, stageLabel, yearLabel } from '../lib/format'
 import { verifyUrl } from '../lib/logic'
 import type { PortalData, StudentRecord } from '../lib/types'
@@ -35,6 +36,7 @@ export function DocumentShell({
   facts,
   panel,
   verify,
+  open,
   rows,
   children,
 }: {
@@ -47,12 +49,15 @@ export function DocumentShell({
   panel?: ReactNode
   /** رمز التحقق وQR: للنتيجة وحدها */
   verify?: boolean
+  /** نتيجة غير نهائية: لا تُختم، ويُكتب سببها. الحالات نفسها في نتيجة اللجنة المطبوعة */
+  open?: string
   /** أكثر عدد صفوف في عمود: ما زاد على عشرة يصغر خطه فتبقى الوثيقة في صفحة */
   rows: number
   children: ReactNode
 }) {
   const link = verify ? verifyUrl(data.exam_url, rec.verify_code) : null
-  return (
+  // خارج التطبيق: الطباعة تخفي التطبيق كله وتُبقي الوثيقة
+  return createPortal(
     <article className="doc print-only" style={{ '--k': Math.max(0.62, Math.min(1, 10.5 / Math.max(1, rows))) } as CSSProperties}>
       <header className="doc-head">
         <img src="./logo.png" alt="شعار الكلية" />
@@ -100,9 +105,9 @@ export function DocumentShell({
       </div>
       {children}
       <footer className="doc-foot">
-        <img src="./seal.png" alt="ختم: معتمد من اللجنة الامتحانية" />
+        {!open && <img src="./seal.png" alt="ختم: معتمد من اللجنة الامتحانية" />}
         <p>
-          <b>معتمد من اللجنة الامتحانية</b>
+          <b>{open ?? 'معتمد من اللجنة الامتحانية'}</b>
           نسخة إلكترونية للاطلاع؛ الوثيقة الرسمية تصدر من اللجنة الامتحانية.
         </p>
         {link && (
@@ -112,6 +117,7 @@ export function DocumentShell({
           </div>
         )}
       </footer>
-    </article>
+    </article>,
+    document.body,
   )
 }

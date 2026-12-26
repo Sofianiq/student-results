@@ -23,7 +23,7 @@ export function CodeField({ label, hint, invalid, ref, ...rest }: InputHTMLAttri
   return (
     <Labeled id={id} label={label} hint={hint}>
       <div className="field-wrap">
-        <input {...rest} id={id} ref={ref} className="field field-code" dir="ltr" type={show ? 'text' : 'password'} aria-invalid={invalid || undefined} />
+        <input autoCapitalize="none" autoCorrect="off" spellCheck={false} {...rest} id={id} ref={ref} className="field field-code" dir="ltr" type={show ? 'text' : 'password'} aria-invalid={invalid || undefined} />
         <button type="button" className="btn-icon text-muted" onClick={() => setShow(!show)} aria-label={show ? `إخفاء ${label}` : `إظهار ${label}`} aria-pressed={show}>
           {show ? <EyeOff className="size-[22px]" aria-hidden /> : <Eye className="size-[22px]" aria-hidden />}
         </button>
@@ -57,11 +57,17 @@ export function DigitsField({ value, onChange, onComplete, invalid, disabled }: 
           inputMode="numeric"
           pattern="[0-9]*"
           autoComplete="username"
+          enterKeyHint="next"
           value={value}
           disabled={disabled}
           aria-invalid={invalid || undefined}
           onFocus={() => setFocused(true)}
           onBlur={() => setFocused(false)}
+          // الحقل شفاف، فلا يرى الطالب موضع المؤشر: يبقى دائماً بعد آخر رقم
+          onSelect={(e) => {
+            const el = e.currentTarget
+            if (el.selectionStart === el.selectionEnd && el.selectionEnd !== el.value.length) el.setSelectionRange(el.value.length, el.value.length)
+          }}
           onChange={(e) => {
             const v = latinDigits(e.target.value).replace(/\D/g, '').slice(0, LOGIN_DIGITS)
             onChange(v)

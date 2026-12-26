@@ -4,9 +4,11 @@
     size: A4 portrait;
     margin: 13mm 14mm;
   }
+  /* هامش الصفحة يتبع color-scheme: بلا هذا يُطبع أسود من هاتف في الوضع الداكن */
   html,
   body {
     background: #fff !important;
+    color-scheme: light !important;
   }
   .app,
   .no-print {

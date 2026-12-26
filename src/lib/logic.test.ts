@@ -1,11 +1,11 @@
 import { describe, expect, it } from 'vitest'
 import { demoData } from './demo'
-import { NOUN, counted, firstName, formatCode, itemKey, keepNumber, latinDigits, timeAgo, yearLabel } from './format'
+import { NOUN, counted, firstName, fmtWhen, formatCode, itemKey, keepNumber, latinDigits, timeAgo, yearLabel } from './format'
 import { appealKey, appealSubjects, courseworkComplete, courseworkSummary, latestPublished, latestResult, openAppealFor, parseLoginHash, recordedText, seenOnFirstVisit, unseenAnswers, verifyUrl } from './logic'
 import type { Appeal } from './types'
 
 /** المسافة التي لا ينكسر السطر عندها تُقارن مسافةً عادية */
-const plain = (s: string) => s.replace(/\u00a0/g, ' ')
+const plain = (s: string) => s.replace(/\u2060/g, '').replace(/\u00a0/g, ' ')
 
 describe('portal logic', () => {
   it('sums only the recorded coursework', () => {
@@ -99,6 +99,14 @@ describe('portal logic', () => {
     expect(plain(timeAgo('2026-10-28T12:00:00Z', now))).toBe('منذ 12 يوماً')
   })
 
+  it('وقت آخر نسخة محفوظة: اليوم وأمس بالكلمة، وما قبلهما بتاريخه', () => {
+    const now = new Date(2026, 11, 26, 22, 30)
+    const at = (d: number, h: number) => plain(fmtWhen(new Date(2026, 11, d, h, 5).toISOString(), now))
+    expect(at(26, 9)).toMatch(/^اليوم 0?9:05 ص$/)
+    expect(at(25, 23)).toMatch(/^أمس 11:05 م$/)
+    expect(at(20, 13)).toMatch(/^20 كانون الأول، 0?1:05 م$/)
+  })
+
   it('العدد مع المعدود بدالة واحدة: مفرد ومثنى وجمع وتمييز', () => {
     expect([1, 2, 3, 10, 11, 40].map((n) => plain(counted(n, NOUN.unit)))).toEqual(['وحدة واحدة', 'وحدتان', '3 وحدات', '10 وحدات', '11 وحدة', '40 وحدة'])
     expect([1, 2, 5, 12].map((n) => plain(counted(n, NOUN.subject)))).toEqual(['مادة واحدة', 'مادتان', '5 مواد', '12 مادة'])
@@ -107,7 +115,7 @@ describe('portal logic', () => {
   it('رقم المادة والعام الدراسي لا ينكسران بين سطرين', () => {
     expect(keepNumber('علم الأحياء المجهرية الطبية 2')).toBe('علم الأحياء المجهرية الطبية\u00a02')
     expect(keepNumber('فيزياء عامة')).toBe('فيزياء عامة')
-    expect(yearLabel('2025-2026')).toBe('2025\u00a0–\u00a02026')
+    expect(yearLabel('2025-2026')).toBe('2025\u00a0–\u2060\u00a02026')
   })
 
   it('never carries exam marks in the demo payload (same contract as the database)', () => {

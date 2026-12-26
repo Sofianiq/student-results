@@ -2,6 +2,8 @@ import type { Scope, Shift, StudentRecord } from './types'
 
 /** مسافة لا ينكسر السطر عندها */
 const NB = '\u00a0'
+/** يمنع الانكسار بعد الشرطة: المسافة الثابتة وحدها لا تمنعه */
+const WJ = '\u2060'
 
 /** صيغ المعدود: مفرد، مثنى، جمع (3–10)، تمييز (11 فأكثر) */
 type Noun = readonly [one: string, two: string, few: string, many: string]
@@ -25,7 +27,7 @@ const STAGES = ['الأولى', 'الثانية', 'الثالثة', 'الراب�
 export const stageLabel = (n: number) => `المرحلة${NB}${STAGES[n - 1] ?? n}`
 export const SHIFT_LABEL: Record<Shift, string> = { morning: 'الدراسة الصباحية', evening: 'الدراسة المسائية' }
 export const SCOPE_LABEL: Record<Scope, string> = { 1: 'الفصل الأول', 2: 'الفصل الثاني', 0: 'النتيجة السنوية' }
-export const yearLabel = (y: string) => y.replace('-', `${NB}–${NB}`)
+export const yearLabel = (y: string) => y.replace('-', `${NB}–${WJ}${NB}`)
 
 const COMPOUND = /^(عبد|أبو|ابو|أم|ام|بنت|زين|نور|سيف|ضياء|شمس|عز|صلاح|علاء|بهاء|حسام|تقي|محيي|نجم|كمال|جمال)$/
 /** اسم التحية: الاسم الأول، والمركّب كاملاً («عبد الرحمن»، «نور الهدى») */
@@ -40,9 +42,18 @@ export function fmtNum(n: number | null | undefined): string {
 }
 
 const dateFmt = new Intl.DateTimeFormat('ar-IQ-u-nu-latn', { year: 'numeric', month: 'long', day: 'numeric' })
-const dateTimeFmt = new Intl.DateTimeFormat('ar-IQ-u-nu-latn', { year: 'numeric', month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' })
+const dayFmt = new Intl.DateTimeFormat('ar-IQ-u-nu-latn', { month: 'long', day: 'numeric' })
+const timeFmt = new Intl.DateTimeFormat('ar-IQ-u-nu-latn', { hour: 'numeric', minute: '2-digit' })
 export const fmtDate = (iso: string | Date) => dateFmt.format(new Date(iso))
-export const fmtDateTime = (iso: string | Date) => dateTimeFmt.format(new Date(iso))
+
+/** «اليوم 10:08 م»، «أمس 9:30 ص»، «20 كانون الأول، 1:05 م» */
+export function fmtWhen(iso: string, now = new Date()): string {
+  const at = new Date(iso)
+  const midnight = (d: Date) => new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime()
+  const days = Math.round((midnight(now) - midnight(at)) / 86400_000)
+  const time = timeFmt.format(at).replace(/\s/g, NB)
+  return days === 0 ? `اليوم${NB}${time}` : days === 1 ? `أمس${NB}${time}` : `${dayFmt.format(at)}، ${time}`
+}
 
 /** «منذ يومين»، «قبل قليل»… */
 export function timeAgo(iso: string, now = Date.now()): string {

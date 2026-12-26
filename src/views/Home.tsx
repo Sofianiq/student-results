@@ -72,7 +72,7 @@ export function Home({
       bar={
         <>
           <img src="./logo.png" alt="شعار كلية التقنيات الصحية والطبية" width={36} height={36} className="shrink-0 rounded-full" />
-          <p className="min-w-0 truncate">
+          <p className="min-w-0">
             {greeting()}، <b>{firstName(rec.full_name)}</b>
           </p>
         </>

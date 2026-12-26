@@ -56,9 +56,10 @@
     color: var(--light);
     stroke-width: 4px;
   }
-  /* ما يقوله القوس: أهم ما في الشاشة. رأسه ضيق: كلما كبر خط الجهاز نزل النص إلى حيث يتسع */
+  /* ما يقوله القوس: أهم ما في الشاشة. السطر الصغير في رأسه الضيق، والجملة تبدأ حيث يتسع لها (0.93 من الذروة).
+     وكلما كبر خط الجهاز نزل النص معه */
   .arch {
-    padding: calc(var(--peak) * 0.6 + max(0px, 1rem - 16px) * 1.6) 24px 0;
+    padding: calc(var(--peak) * 0.93 - 26px + max(0px, 1rem - 16px) * 1.6) 24px 0;
     text-align: center;
   }
   .arch .eyebrow {
@@ -67,7 +68,8 @@
     font-weight: 500;
   }
   .arch .headline {
-    font-size: var(--text-lg);
+    /* كبير أصلاً: يكبر مع خط الجهاز إلى ما يتسع لكلمتين متلازمتين («المرحلة الثانية») */
+    font-size: min(var(--text-lg), 11.5vw);
     font-weight: 700;
     line-height: var(--text-lg--line-height);
     text-wrap: balance;
@@ -475,7 +477,8 @@
     gap: 2px;
     min-width: 0;
     color: var(--muted);
-    font-size: var(--text-xs);
+    /* يكبر مع خط الجهاز إلى ما يتسع له ربع العرض: «الرئيسية» كلمة لا تنكسر */
+    font-size: min(var(--text-xs), 6.4vw);
     font-weight: 500;
     line-height: 1.4;
     transition: opacity var(--fast);
@@ -719,7 +722,7 @@
   .login-body {
     max-width: 440px;
     margin-inline: auto;
-    padding: calc(var(--peak) * 0.5) 24px 0;
+    padding: calc(var(--peak) * 0.6 + max(0px, 1rem - 16px) * 1.2) 24px 0;
   }
   .login-name {
     font-family: var(--font-status);

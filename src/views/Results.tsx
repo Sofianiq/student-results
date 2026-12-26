@@ -152,7 +152,7 @@ function ResultScreen({
             {v.next && <p className="pb-2 text-muted">{v.next}</p>}
             <ul className="rows">
               {v.failed.map((r) => (
-                <SubjectRow key={r.name} r={r} place={TERM_TEXT[r.term]} tone={v.tone === 'fail' ? 'bad' : 'warn'} />
+                <SubjectRow key={`${r.term} ${r.name}`} r={r} place={TERM_TEXT[r.term]} tone={v.tone === 'fail' ? 'bad' : 'warn'} />
               ))}
             </ul>
           </Block>
