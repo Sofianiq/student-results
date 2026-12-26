@@ -387,6 +387,17 @@ const scenarios = {
     await has('[data-coursework]', 'رُصدت 6 من 7 مواد')
   },
 
+  async 'بطاقة التثبيت: شريط أندرويد السفلي يتبع وضع الهاتف، والتطبيق قابل للتثبيت'({ page, ok }) {
+    const m = await (await page.request.get(`${BASE}manifest.webmanifest`)).json()
+    // لون البطاقة واحد للوضعين ويثبت في الهاتف منذ التثبيت: بلا لون يتبع الشريط السفلي وضع الهاتف
+    ok(!('theme_color' in m), `لا لون ثابتاً للشريط السفلي (${m.theme_color})`)
+    ok(m.background_color === '#064a33', 'شاشة الإقلاع بلون الحقل')
+    // شروط التثبيت في كروم: الاسم، وأيقونتا 192 و512، وصفحة البداية، وطريقة العرض
+    ok(m.name && m.short_name && m.start_url && m.display === 'standalone' && ['192x192', '512x512'].every((s) => m.icons.some((i) => i.sizes === s)), 'شروط التثبيت مستوفاة')
+    await page.goto(BASE)
+    ok((await page.getAttribute('meta[name=theme-color]', 'content')) === '#064a33', 'والشريط العلوي من الصفحة نفسها')
+  },
+
   async 'النوافذ: زر الرجوع يغلقها ولا يغادر الشاشة، والتركيز يعود إلى زرها'({ page, ok, signIn, tab, closed }) {
     await signIn('5555555')
     await tab('السعي')
