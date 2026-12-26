@@ -1,0 +1,97 @@
+/* تخطيط صفحة العرض وحدها. المكوّنات نفسها من src/styles بلا أي تعديل هنا */
+@import '../../src/index.css';
+
+html {
+  background: #e9e9e6;
+}
+.sys {
+  max-width: 1040px;
+  margin-inline: auto;
+  padding: 24px 16px 80px;
+  color: #1c1c1a;
+}
+.sys > header h1 {
+  font-size: 28px;
+  font-weight: 700;
+}
+.sys > section {
+  padding-top: 40px;
+}
+.sys > section > h2 {
+  font-size: 18px;
+  font-weight: 700;
+}
+.sys > section > p {
+  max-width: 70ch;
+  color: #55554f;
+}
+/* الوضعان جنباً إلى جنب: الفاتح ثم الداكن */
+.sys-modes {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(360px, 1fr));
+  gap: 16px;
+  padding-top: 12px;
+}
+.sys-mode {
+  --w: 360px;
+  --peak: 84px;
+  min-width: 0;
+  overflow: hidden;
+  border: 1px solid #c9c9c3;
+  background: var(--page);
+  color: var(--ink);
+  color-scheme: light;
+}
+.sys-mode.dark {
+  color-scheme: dark;
+}
+.sys-mode.is-field {
+  background: var(--field);
+}
+.sys-pad {
+  display: grid;
+  gap: 16px;
+  padding: 16px;
+}
+.sys-case {
+  display: grid;
+  gap: 6px;
+}
+.sys-case > small {
+  color: var(--muted);
+  font-size: 13px;
+}
+.sys-line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+}
+/* تحتوي المكوّنات الثابتة (الشريط السفلي، الرسالة العابرة) داخل خانتها */
+.sys-stage {
+  position: relative;
+  overflow: hidden;
+  transform: translateZ(0);
+}
+.sys-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-variant-numeric: tabular-nums;
+}
+.sys-table :is(th, td) {
+  padding: 6px 4px;
+  border-bottom: 1px solid var(--line);
+  text-align: start;
+}
+.sys-swatch {
+  display: inline-block;
+  width: 28px;
+  height: 28px;
+  border: 1px solid var(--edge);
+  border-radius: 4px;
+  vertical-align: middle;
+}
+.sys-fail {
+  color: var(--bad);
+  font-weight: 700;
+}

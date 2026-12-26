@@ -12,7 +12,8 @@ export default defineConfig({
     react(),
     tailwindcss(),
     VitePWA({
-      registerType: 'autoUpdate',
+      // الإصدار الجديد يعمل فور تنزيله (skipWaiting)، وإعادة تحميل الصفحة من main.tsx حين لا يكون الطالب يكتب
+      registerType: 'prompt',
       includeAssets: ['favicon.png', 'apple-touch-icon.png', 'logo.png'],
       manifest: {
         name: 'بوابة الطالب — كلية التقنيات الصحية والطبية',
@@ -24,8 +25,9 @@ export default defineConfig({
         scope: './',
         display: 'standalone',
         orientation: 'portrait',
-        theme_color: '#14284b',
-        background_color: '#f6f3ec',
+        // لون الحقل، ولون الصفحة (src/styles/tokens.css)
+        theme_color: '#064a33',
+        background_color: '#064a33',
         icons: [
           { src: 'icon-192.png', sizes: '192x192', type: 'image/png' },
           { src: 'icon-512.png', sizes: '512x512', type: 'image/png' },
@@ -33,6 +35,9 @@ export default defineConfig({
         ],
       },
       workbox: {
+        skipWaiting: true,
+        clientsClaim: true,
+        cleanupOutdatedCaches: true,
         globPatterns: ['**/*.{js,css,html,png,svg,woff2}'],
         navigateFallback: 'index.html',
         // بيانات الطالب لا تُخزَّن في ذاكرة المتصفح الشبكية؛ التطبيق يحتفظ بآخر نسخة بنفسه

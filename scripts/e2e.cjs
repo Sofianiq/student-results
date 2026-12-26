@@ -1,256 +1,449 @@
-// اختبار شامل لواجهة بوابة الطالب في الوضع التجريبي باستخدام Playwright
+// اختبار شامل لبوابة الطالب في الوضع التجريبي باستخدام Playwright: سيناريوهات مستقلة تعمل بالتوازي
 // التشغيل: npm run build && npx vite preview --port 4180 &  ثم  node scripts/e2e.cjs
-const { chromium, devices } = require('playwright')
+const { chromium } = require('playwright')
 const path = require('path')
 const fs = require('fs')
 
 const BASE = process.env.BASE_URL || 'http://localhost:4180/'
 const OUT = process.env.SHOTS_DIR || path.join(__dirname, '..', 'test-results')
 fs.mkdirSync(OUT, { recursive: true })
+const NAV = 'nav[aria-label="التنقل"]'
+const DIALOG = '[role=dialog]'
+const CODE = '12345678'
 
-let step = 0
-const log = (m) => console.log(`✔ ${++step}. ${m}`)
-const assert = (cond, msg) => {
-  if (!cond) throw new Error(`ASSERTION FAILED: ${msg}`)
-}
-
-async function main() {
-  const browser = await chromium.launch()
-  const ctx = await browser.newContext({ ...devices['iPhone 13'], locale: 'ar', serviceWorkers: 'block' })
+/** هاتف 360×800 جديد: صفحة وأدواتها، وكل خطأ في المتصفح يُفشل السيناريو */
+async function phone(browser, name, options = {}) {
+  const ctx = await browser.newContext({ viewport: { width: 360, height: 800 }, deviceScaleFactor: 1, isMobile: true, hasTouch: true, locale: 'ar', colorScheme: 'light', reducedMotion: 'reduce', serviceWorkers: 'block', ...options })
   const page = await ctx.newPage()
   const errors = []
   page.on('console', (m) => m.type() === 'error' && errors.push(m.text()))
   page.on('pageerror', (e) => errors.push(`PAGEERROR ${e.message}`))
-  const shot = (name) => page.screenshot({ path: path.join(OUT, `${name}.png`) })
-  const tab = (label) => page.click(`nav button:has-text("${label}")`)
-
-  await page.goto(BASE)
-  await page.evaluate(() => localStorage.clear())
-  await page.goto(BASE)
-  await page.waitForSelector('text=تسجيل الدخول')
-  assert((await page.locator('header').innerText()).includes('بوابة الطالب'), 'login shows the portal name')
-  assert((await page.locator('body').innerText()).includes('م.م سفيان محمد'), 'credit shown')
-  assert((await page.locator('.gate .digit').count()) === 7, 'login number is typed into seven card-like cells')
-  await shot('01-login')
-  // الأرقام العربية تُقبل، وبعد الرقم السابع ينتقل المؤشر إلى الرمز السري
-  await page.locator('input[aria-label="رقم الدخول"]').focus()
-  await page.keyboard.type('١٢٣٤٥٦٧')
-  assert((await page.locator('.gate .digit.is-filled').allInnerTexts()).join('') === '1234567', 'digits shown one per cell (arabic digits accepted)')
-  assert((await page.evaluate(() => document.activeElement?.getAttribute('aria-label'))) === 'الرمز السري', 'focus moves to the code after the seventh digit')
-  await page.fill('input[aria-label="رقم الدخول"]', '1234567')
-  await page.fill('input[aria-label="الرمز السري"]', '99999999')
-  await page.click('button[type=submit]')
-  await page.waitForSelector('text=رقم الدخول أو الرمز السري غير صحيح')
-  log('login gate: seven digit cells, arabic digits, auto-advance, wrong code message')
-
-  await page.fill('input[aria-label="الرمز السري"]', '1234 5678')
-  await page.click('button[type=submit]')
-  await page.waitForSelector('nav [aria-current="page"]')
-  const home = await page.locator('main').innerText()
-  assert(home.includes('علي حسين') && home.includes('ألف مبارك النجاح') && home.includes('الإعلانات'), 'home: greeting, latest result, announcements')
-  assert((await page.locator('nav [aria-current="page"]').innerText()).includes('الرئيسية'), 'home tab active after sign-in')
-  await shot('02-home')
-  log('sign in → home with greeting, congratulation teaser, coursework/results tiles, announcements')
-
-  await tab('السعي')
-  await page.waitForSelector('text=مجموع السعي المرصود')
-  const cw = await page.locator('main').innerText()
-  assert(cw.includes('التشريح الشعاعي للرأس والأطراف العليا') && cw.includes('32') && cw.includes('السعي من 40'), 'coursework total per subject')
-  assert(cw.includes('لم يُرصد بعد'), 'unrecorded coursework marked')
-  assert(!/نظري|عملي/.test(cw), 'no theory/practical breakdown')
-  const sealOk = (sel) => page.locator(sel).first().evaluate((el) => el.complete && el.naturalWidth > 0)
-  assert(cw.includes('سعي معتمد من اللجنة الامتحانية') && (await sealOk('main img.seal')), 'coursework carries the committee seal')
-  await page.emulateMedia({ media: 'print' })
-  const cwSheet = await page.locator('article.print-area').innerText()
-  assert(cwSheet.includes('كشف السعي الفصلي') && cwSheet.includes('علي حسين') && !/نظري|عملي/.test(cwSheet), 'printable coursework statement')
-  assert((await page.locator('article.print-area img.seal').count()) === 1, 'seal on the printed coursework statement')
-  const cwPdf = await page.pdf({ format: 'A4', printBackground: true })
-  assert((cwPdf.toString('latin1').match(/\/Type\s*\/Page[^s]/g) || []).length === 1, 'coursework statement fits one page')
-  await page.emulateMedia({ media: 'screen' })
-  await page.click('main [role=tab]:has-text("الفصل الثاني")')
-  await page.waitForSelector('text=لم يُنشر السعي بعد')
-  await page.click('main [role=tab]:has-text("الفصل الأول")')
-  await shot('03-coursework')
-  log('coursework: totals only, unrecorded subject, committee seal, one-page PDF statement, unpublished term message')
-
-  await tab('النتائج')
-  await page.waitForSelector('text=نتيجة الامتحانات النهائية')
-  const res = await page.locator('article').innerText()
-  for (const t of ['ألف مبارك النجاح', 'حالة الطالب: ناجح', 'من الأوائل', 'التقدير العام', 'مجموع الوحدات', 'رمز التحقق', 'نتيجة معتمدة من اللجنة الامتحانية', 'تقديراتك']) assert(res.includes(t), `result shows ${t}`)
-  assert((await page.locator('article .confetti i').count()) > 10, 'celebration for a passing student')
-  await shot('04-result')
-  // سنة سابقة: النتيجة السنوية بفصليها
-  await page.click('main [role=tab]:has-text("2025")')
-  await page.waitForSelector('article:has-text("النتيجة السنوية")')
-  const annual = await page.locator('article').innerText()
-  assert(annual.includes('الفصل الأول') && annual.includes('الفصل الثاني') && annual.includes('ناجح بقرار') && annual.includes('ناجح (د2)'), 'annual result with both terms')
-  await page.emulateMedia({ media: 'print' })
-  const pdf = await page.pdf({ format: 'A4', printBackground: true })
-  await page.emulateMedia({ media: 'screen' })
-  assert(pdf.length > 20000, 'result can be saved as PDF')
-  assert((pdf.toString('latin1').match(/\/Type\s*\/Page[^s]/g) || []).length === 1, 'annual result fits one A4 page')
-  assert(await page.locator('article img.seal').first().evaluate((el) => el.complete && el.naturalWidth > 0), 'seal on the result')
-  log('results: labels + status + congratulation + rank badge + committee seal, previous-year annual result, one-page PDF')
-
-  // مشاركة رابط التحقق (نسخه حين لا يدعم المتصفح المشاركة) ودليل الطالب
-  await ctx.grantPermissions(['clipboard-read', 'clipboard-write'])
-  await page.evaluate(() => Object.defineProperty(navigator, 'share', { value: undefined, configurable: true }))
-  await page.click('button:has-text("مشاركة رابط التحقق")')
-  await page.waitForSelector('button:has-text("نُسخ رابط التحقق")')
-  assert((await page.evaluate(() => navigator.clipboard.readText())).includes('#/verify/'), 'verification link copied')
-  await page.click('button:has-text("كيف أقرأ نتيجتي؟")')
-  const guide = page.locator('[role="dialog"][aria-label*="دليل الطالب"]')
-  await guide.waitFor()
-  const guideText = await guide.innerText()
-  for (const t of ['حالة النتيجة', 'ناجح بالتحميل', 'سلّم التقديرات', 'التحقق من النتيجة', 'إذا لاحظت خطأً']) assert(guideText.includes(t), `guide explains ${t}`)
-  await page.waitForTimeout(450)
-  await shot('04b-guide')
-  await page.keyboard.press('Escape')
-  await guide.waitFor({ state: 'detached' })
-  // الإعلانات التي لم يرها الطالب: «جديد» ونقطة على تبويب الرئيسية، ثم تُسجَّل مقروءة
-  await page.evaluate(() => {
-    const seen = JSON.parse(localStorage.getItem('portal.seen') || '[]').filter((k) => !k.startsWith('ann:'))
-    localStorage.setItem('portal.seen', JSON.stringify(seen))
-  })
-  await page.reload()
-  await page.waitForSelector('nav[aria-label="التنقل"]')
-  await tab('الرئيسية')
-  await page.waitForSelector('main li .chip:has-text("جديد")')
-  assert((await page.locator('main').innerText()).includes('آخر تحديث للبيانات'), 'last update time on the home page')
-  assert(await page.evaluate(() => JSON.parse(localStorage.getItem('portal.seen') || '[]').some((k) => k.startsWith('ann:'))), 'announcements marked as read')
-  log('verification link shared/copied, student guide (statuses, grade scale, verification, what to do), new-announcement badges, last update time')
-
-  await tab('حسابي')
-  await page.waitForSelector('text=السجل الأكاديمي')
-  const acc = await page.locator('main').innerText()
-  assert(acc.includes('1234567') && acc.includes('2025') && acc.includes('2026'), 'account: login number and academic record')
-  await page.click('button:has-text("تغيير الرمز السري")')
-  await page.fill('input[aria-label="الرمز الحالي"]', '12345678')
-  await page.fill('input[aria-label="الرمز الجديد"]', 'abc')
-  await page.fill('input[aria-label="تأكيد الرمز الجديد"]', 'abc')
-  await page.click('button:has-text("حفظ الرمز الجديد")')
-  await page.waitForSelector('text=لا يقل عن 6 خانات')
-  await page.fill('input[aria-label="الرمز الجديد"]', 'newcode2026')
-  await page.fill('input[aria-label="تأكيد الرمز الجديد"]', 'newcode2026')
-  await page.click('button:has-text("حفظ الرمز الجديد")')
-  await page.waitForSelector('text=تم تغيير الرمز السري')
-  await shot('05-account')
-  await page.click('button:has-text("تسجيل الخروج")')
-  await page.click('button:has-text("خروج")')
-  await page.waitForSelector('text=تسجيل الدخول')
-  await page.fill('input[aria-label="رقم الدخول"]', '1234567')
-  await page.fill('input[aria-label="الرمز السري"]', 'newcode2026')
-  await page.click('button[type=submit]')
-  await page.waitForSelector('nav [aria-current="page"]')
-  log('account: academic record, change code (short code rejected), sign out, sign in with the new code')
-
-  // مسح رمز QR لبطاقة طالب آخر
-  await page.goto(`${BASE}#/login?u=7654321&c=12345678`)
-  await page.waitForFunction(() => document.querySelector('main')?.innerText.includes('زينب حيدر'))
-  assert(!page.url().includes('12345678'), 'code removed from the address bar')
-  await tab('النتائج')
-  await page.waitForSelector('text=المواد المكمل فيها')
-  assert((await page.locator('article').innerText()).includes('الفيزياء الشعاعية'), 'carried subjects listed')
-  await shot('06-carry')
-  log('QR sign-in switches to the scanned card; carry result lists the subjects')
-
-  // طلب إعادة النظر في درجة مادة: من النتيجة، مع التحقق من السبب ومنع الطلب المكرر، ثم متابعته في «حسابي»
-  await page.click('[data-appeal-open]')
-  const sheet = page.locator('[role=dialog][aria-label="طلب إعادة النظر"]')
-  await sheet.waitFor()
-  assert((await sheet.innerText()).includes('خلال أسبوع من إعلان النتائج'), 'committee note shown in the appeal sheet')
-  await sheet.locator('button[type=submit]').click()
-  await sheet.locator('[role=alert]:has-text("اختر المادة")').waitFor()
-  await sheet.locator('select[aria-label="المادة"]').selectOption('علم الأمراض')
-  await sheet.locator('textarea').fill('قصير')
-  await sheet.locator('button[type=submit]').click()
-  await sheet.locator('[role=alert]:has-text("10 أحرف")').waitFor()
-  await sheet.locator('textarea').fill('أرجو مراجعة ورقة الامتحان النهائي لأن الدرجة أقل مما توقعت.')
-  await sheet.locator('button[type=submit]').click()
-  await sheet.locator('text=استلمت اللجنة طلبك').waitFor()
-  await shot('06a-appeal-sent')
-  await sheet.locator('button:has-text("حسناً")').click()
-  await page.click('[data-appeal-open]')
-  await sheet.waitFor()
-  const opts = await sheet.locator('select').innerHTML()
-  assert(/<option value="علم الأمراض" disabled/.test(opts), `a second open appeal for the same subject is blocked: ${opts}`)
-  await page.keyboard.press('Escape')
-  await tab('حسابي')
-  const appealsBox = page.locator('[data-appeals]')
-  await appealsBox.waitFor()
-  const appealsText = await appealsBox.innerText()
-  assert(appealsText.includes('علم الأمراض') && appealsText.includes('بانتظار اللجنة'), 'the new appeal is listed as pending')
-  assert(appealsText.includes('مقبول') && appealsText.includes('رد اللجنة الامتحانية'), 'an answered appeal shows the committee response')
-  // رد جديد لم يطّلع عليه الطالب: بطاقة في الرئيسية ونقطة على «حسابي»
-  await tab('الرئيسية')
-  await page.evaluate(() => {
-    const k = JSON.parse(localStorage.getItem('portal.seen') || '[]').filter((x) => !x.startsWith('appeal:demo-ap1'))
-    localStorage.setItem('portal.seen', JSON.stringify(k))
-  })
-  await page.reload()
-  await page.waitForSelector('[data-appeal-answer]')
-  assert((await page.locator('nav button:has-text("حسابي") .bg-gold').count()) === 1, 'account tab shows a dot for the new answer')
-  await page.click('[data-appeal-answer]')
-  await page.waitForSelector('[data-appeals] >> text=رد جديد')
-  await tab('الرئيسية')
-  await page.waitForSelector('text=الإعلانات')
-  assert((await page.locator('[data-appeal-answer]').count()) === 0, 'the answer card disappears once seen')
-  log('appeal: committee note, validation, duplicate blocked, listed in account; new answers flagged on home and account tab')
-
-  // نتيجة محجوبة مؤقتاً: لا تظهر النتيجة ولا رمز التحقق، ويبقى السعي
-  await page.goto(`${BASE}#/login?u=1112223&c=12345678`)
-  await page.waitForFunction(() => document.querySelector('main')?.innerText.includes('مصطفى أحمد'))
-  assert((await page.locator('main').innerText()).includes('النتيجة محجوبة مؤقتاً'), 'home tells the student the result is withheld')
-  await tab('النتائج')
-  await page.waitForSelector('text=يرجى مراجعة اللجنة الامتحانية.')
-  const held = await page.locator('main').innerText()
-  assert(held.includes('النتيجة محجوبة مؤقتاً') && !held.includes('رمز التحقق') && !held.includes('التقدير العام'), 'withheld result shows no grades and no verification code')
-  assert((await page.locator('main article').count()) === 0 && (await page.locator('main [role=tab]').count()) === 0, 'no result sheet for a withheld result')
-  await tab('السعي')
-  await page.waitForSelector('text=مجموع السعي المرصود')
-  await tab('حسابي')
-  await page.waitForSelector('text=محجوبة مؤقتاً')
-  await shot('06b-withheld')
-  log('withheld result: notice with the committee note, no grades, coursework still available')
-
-  // طالب في المرحلة الرابعة: كل مراحله ظاهرة في صف واحد ويتنقل بينها ليرى نتيجة كل سنة
-  await page.goto(`${BASE}#/login?u=4444444&c=12345678`)
-  await page.waitForFunction(() => document.querySelector('main')?.innerText.includes('حسن فاضل'))
-  await tab('النتائج')
-  await page.waitForSelector('article')
-  const stageTabs = page.locator('main [role=tablist][aria-label="المرحلة الدراسية"] [role=tab]')
-  assert((await stageTabs.allInnerTexts()).map((t) => t.split('\n')[0]).join('،') === 'الرابعة،الثالثة،الثانية،الأولى', 'all four stages are listed, newest first')
-  const boxes = await stageTabs.evaluateAll((els) => els.map((el) => el.getBoundingClientRect()).map((r) => [Math.round(r.top), r.left >= 0 && r.right <= window.innerWidth]))
-  assert(new Set(boxes.map((b) => b[0])).size === 1 && boxes.every((b) => b[1]), 'the four stages fit in one row without scrolling')
-  for (const [stage, year] of [['الثالثة', '2025 – 2026'], ['الثانية', '2024 – 2025'], ['الأولى', '2023 – 2024']]) {
-    await page.click(`main [role=tablist][aria-label="المرحلة الدراسية"] [role=tab]:has-text("${stage}")`)
-    await page.waitForFunction(([st, y]) => { const a = document.querySelector('article')?.innerText ?? ''; return a.includes('النتيجة السنوية') && a.includes(st) && a.includes(y) }, [stage, year])
+  const ok = (cond, msg) => {
+    if (!cond) throw new Error(`${name}: ${msg}`)
   }
-  await tab('حسابي')
-  await page.waitForSelector('text=السجل الأكاديمي')
-  assert((await page.locator('main li button:has-text("المرحلة")').count()) === 4, 'academic record lists the four years')
-  await shot('06c-stages')
-  log('every stage is reachable: four stage tabs in one row, each showing its own annual result')
-
-  // الوضع الليلي وعدم تجاوز عرض الهاتف
-  await page.click('button[aria-label="الوضع الليلي"]')
-  assert(await page.evaluate(() => document.documentElement.classList.contains('dark')), 'dark mode on')
-  for (const t of ['الرئيسية', 'السعي', 'النتائج', 'حسابي']) {
-    await tab(t)
-    await page.waitForTimeout(250)
-    const overflow = await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth + 1)
-    assert(!overflow, `no horizontal overflow on ${t}`)
+  const text = (sel) => page.locator(sel).first().innerText().then((s) => s.replace(/\u2060/g, '').replace(/\u00a0/g, ' '))
+  const t = {
+    ctx,
+    page,
+    ok,
+    text,
+    errors,
+    has: async (sel, ...parts) => {
+      const s = await text(sel)
+      for (const x of parts) ok(s.includes(x), `«${x}» يظهر في ${sel}. النص: ${s.slice(0, 300)}`)
+      return s
+    },
+    hasNot: async (sel, re, why) => {
+      const s = await text(sel)
+      ok(!re.test(s), `${why}: وُجد ${s.match(re)?.[0]} في ${sel}`)
+    },
+    shot: (n) => page.screenshot({ path: path.join(OUT, `${n}.png`) }),
+    /** ما فوق الشريط السفلي ظاهر دون تمرير */
+    visible: (sel) =>
+      page
+        .locator(sel)
+        .first()
+        .evaluate((el, nav) => window.scrollY === 0 && el.getBoundingClientRect().bottom <= (document.querySelector(nav)?.getBoundingClientRect().top ?? innerHeight), NAV),
+    signIn: async (id, code = CODE) => {
+      await page.goto('about:blank')
+      await page.goto(`${BASE}#/login?u=${id}&c=${code}`)
+      await page.waitForFunction((x) => JSON.parse(localStorage.getItem('portal.data') || 'null')?.account.login_id === x, id)
+      await page.waitForSelector(NAV)
+    },
+    tab: async (label) => {
+      await page.click(`${NAV} button:has-text("${label}")`)
+      await page.waitForSelector(`${NAV} button[aria-current]:has-text("${label}")`)
+    },
+    /** التبويبات التي عليها نقطة «جديد» */
+    dots: () => page.$$eval(`${NAV} button`, (bs) => bs.filter((b) => b.querySelector('.dot')).map((b) => b.innerText.replace('، جديد', '').trim())),
+    pages: async () => {
+      await page.emulateMedia({ media: 'print' })
+      const pdf = await page.pdf({ preferCSSPageSize: true, printBackground: true })
+      const doc = await text('.doc')
+      await page.emulateMedia({ media: 'screen' })
+      // الوثيقة الفارغة نحو 1KB: الخط والشعار والختم أكبر من ذلك بكثير
+      ok(pdf.length > 100_000, `ملف PDF فيه محتوى (${pdf.length})`)
+      return { count: (pdf.toString('latin1').match(/\/Type\s*\/Page[^s]/g) || []).length, doc }
+    },
+    closed: () => page.waitForSelector(DIALOG, { state: 'detached' }),
   }
-  await shot('07-dark')
-  log('dark mode + no horizontal overflow on a phone')
-
-  assert(errors.length === 0, `console errors: ${errors.join(' | ')}`)
-  log('no console errors')
-  await browser.close()
-  console.log(`\nALL E2E CHECKS PASSED (${step})`)
+  return t
 }
 
-main().catch((e) => {
-  console.error(e)
-  process.exit(1)
-})
+const scenarios = {
+  async 'الدخول: الخانات السبع، واللصق، والحذف، والرسائل، ثم الرئيسية'({ page, ok, has, text, shot, visible }) {
+    await page.goto(BASE)
+    await page.waitForSelector('.digits')
+    await has('body', 'بوابة الطالب', 'م.م سفيان محمد', 'رمز QR')
+    ok((await page.locator('.digit').count()) === 7, 'سبع خانات كما في البطاقة')
+    for (const s of ['.digits', '.field-code', 'button[type=submit]', 'text=رمز QR المطبوع']) ok(await visible(s), `${s} يظهر دون تمرير على 360×800`)
+    await shot('01-login')
+    const cells = async () => (await page.locator('.digit').allInnerTexts()).join('')
+    const login = page.getByLabel('رقم الدخول')
+    // الأرقام العربية تُقبل، وبعد الرقم السابع ينتقل المؤشر إلى الرمز السري
+    await login.focus()
+    await page.keyboard.type('١٢٣٤٥٦')
+    await page.keyboard.press('Backspace')
+    ok((await cells()) === '12345', 'الحذف يمسح آخر خانة')
+    await page.keyboard.type('٦٧')
+    ok((await cells()) === '1234567', `رقم في كل خانة: ${await cells()}`)
+    ok(await page.evaluate(() => document.activeElement?.classList.contains('field-code')), 'ينتقل المؤشر إلى الرمز السري بعد الرقم السابع')
+    // لصق رقم مكتوب بفواصل يحل محل القديم
+    await login.fill('')
+    await login.evaluate((el) => {
+      const set = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set
+      set.call(el, '123 45-67')
+      el.dispatchEvent(new Event('input', { bubbles: true }))
+    })
+    ok((await cells()) === '1234567', 'اللصق والتعبئة التلقائية يُقبلان بفواصل')
+    // الرسائل تقول ما يُفعل
+    await page.click('button[type=submit]')
+    await has('[role=alert]', 'الرمز السري فارغ')
+    await page.fill('.field-code', '99999999')
+    await page.click('button[type=submit]')
+    await page.waitForSelector('[role=alert]:has-text("غير صحيح")')
+    await has('[role=alert]', 'مقرر القسم')
+    ok((await page.getAttribute('.field-code', 'type')) === 'password', 'الرمز مخفي')
+    await page.click('[aria-label="إظهار الرمز السري"]')
+    ok((await page.getAttribute('.field-code', 'type')) === 'text', 'زر الإظهار يعمل')
+    await page.fill('.field-code', '1234 5678')
+    await page.keyboard.press('Enter')
+    await page.waitForSelector(NAV)
+    ok((await text(`${NAV} [aria-current]`)).includes('الرئيسية'), 'يبدأ من الرئيسية')
+    await has('.bar', 'علي')
+  },
+
+  async 'الدخول ولوحة المفاتيح مفتوحة: الزر ظاهر'({ page, ok }) {
+    await page.goto(BASE)
+    await page.getByLabel('رقم الدخول').focus()
+    for (const height of [500, 440, 400]) {
+      await page.setViewportSize({ width: 360, height })
+      const [top, bottom] = await page.locator('button[type=submit]').evaluate((el) => [el.getBoundingClientRect().top, el.getBoundingClientRect().bottom])
+      ok(top > 0 && bottom <= height, `زر الدخول ظاهر حين يبقى من الشاشة ${height} (${Math.round(bottom)})`)
+    }
+  },
+
+  async 'بطاقة QR: دخول مباشر، والرمز لا يبقى في العنوان، وبطاقة أخرى تبدّل الحساب'({ page, ok, signIn, has }) {
+    await signIn('5555555')
+    ok(!page.url().includes(CODE), 'الرمز حُذف من شريط العنوان')
+    await page.evaluate((h) => (location.hash = h), `#/login?u=7654321&c=${CODE}`)
+    await page.waitForFunction(() => document.querySelector('.bar')?.innerText.includes('زينب'))
+    ok(!page.url().includes(CODE), 'والرمز الثاني كذلك')
+    await has(NAV, 'الرئيسية')
+  },
+
+  async 'نتيجة عام سابق والعام الحالي بلا نتيجة: على الرئيسية، وبضغطة واحدة، وحالتها وتقديرها دون تمرير'({ page, ok, signIn, has, hasNot, visible, dots, tab, shot }) {
+    await signIn('5555555')
+    await page.waitForSelector('[data-news=result]')
+    await has('[data-news]', 'نتيجة المرحلة الأولى جاهزة', '2025 – 2026', 'أُعلنت في')
+    ok(await visible('[data-news] .btn-primary'), 'زر عرض النتيجة ظاهر دون تمرير')
+    for (const s of ['[data-news]', '[data-block=year]']) await hasNot(s, /ناجح|راسب|مكمل|محمل/, 'لا تُكشف الحالة قبل فتح النتيجة')
+    await hasNot('main', /لم تُعلن/, 'لا يُقال إنها لم تُعلن')
+    ok((await dots()).join() === 'السعي,النتائج', `النقاط على الجديد وحده: ${await dots()}`)
+    await shot('02-home-new-result')
+    await page.click('[data-news] .btn-primary')
+    await page.waitForSelector('[data-answer=pass]')
+    await has('.bar', 'النتيجة السنوية', '2025 – 2026')
+    for (const s of ['.answer-word', '.facts', 'text=التقدير العام']) ok(await visible(s), `${s} ظاهر دون تمرير`)
+    await has('[data-answer]', 'ناجح', 'جيد', 'الأول', '40 وحدة')
+    await shot('03-result-pass')
+    // السعي يبقى في العام الحالي، ولا نسبة ولا مجموع قبل اكتماله
+    await tab('السعي')
+    await has('[data-coursework]', 'رُصدت 1 من 9 مواد')
+    await has('.bar', 'المرحلة الثانية')
+    await hasNot('main', /%|المجموع/, 'لا نسبة ولا مجموع قبل رصد كل المواد')
+    ok(await visible('[data-block=waiting] li:last-child'), 'المواد التسع في شاشة واحدة')
+    await shot('04-coursework')
+    ok((await dots()).join() === '', 'لا نقاط بعد فتح كل جديد')
+    await tab('الرئيسية')
+    await page.waitForSelector('[data-news=none]')
+    await has('[data-news]', 'بانتظار نتيجة الفصل الأول', 'آخر ما نُشر: نتيجة المرحلة الأولى')
+    await page.click('[data-news] .btn')
+    await page.waitForSelector('[data-answer=pass]')
+  },
+
+  async 'الشريط السفلي يقود إلى النتيجة الجديدة، والحالات الأخرى بالهيكل نفسه'({ page, ok, signIn, has, visible, tab, shot }) {
+    for (const [id, tone, word, parts] of [
+      ['6666666', 'carry', 'ناجح', ['بالتحميل', 'الانتقال إلى المرحلة الثانية', 'المواد المحملة', 'الكيمياء العامة', 'العام الدراسي اللاحق']],
+      ['8888888', 'fail', 'راسب', ['لم تُجتز 5 مواد', 'مواد لم تُجتز', 'مقرر القسم']],
+      ['7654321', 'carry', 'مكمل', ['مواد الدور الثاني', 'علم الأمراض', 'نتيجة فصل واحد']],
+    ]) {
+      await signIn(id)
+      await tab('النتائج')
+      await page.waitForSelector(`[data-answer=${tone}]`)
+      await has('.answer-word', word)
+      await has('main', ...parts)
+      ok((await visible('.answer-word')) && (await visible('.facts')), `${word}: الحالة وما تحتها دون تمرير`)
+      // ما لم يُجتز أولاً، قبل بقية المواد
+      ok(await page.evaluate(() => document.querySelector('[data-block=failed]').getBoundingClientRect().top < [...document.querySelectorAll('.block-title')].at(-1).getBoundingClientRect().top), `${word}: ما لم يُجتز أولاً`)
+      ok((await page.locator('[data-gold]').count()) === (id === '6666666' ? 1 : 0), `${word}: الحافة المضاءة لكل ناجح وحده`)
+      await shot(`05-result-${id}`)
+    }
+  },
+
+  async 'فتح نتيجة جديدة: البوابة تنفتح مرة واحدة، بلا كشف قبلها'({ page, ok, signIn, tab }) {
+    await signIn('5555555')
+    await page.click('[data-news] .btn-primary')
+    await page.waitForSelector('.leaf')
+    ok((await page.locator('[data-gold]').count()) === 0, 'لا تُضاء الحافة قبل انفتاح البوابة')
+    // الضلفتان في منتصف الحركة لا توسّعان الصفحة فتنزاح
+    await page.evaluate(() => document.getAnimations().filter((a) => /^leaf/.test(a.animationName)).forEach((a) => (a.pause(), (a.currentTime = 380))))
+    ok(await page.evaluate(() => document.documentElement.scrollWidth <= 360 && Math.round(visualViewport.width) === 360), 'لا تنزاح الشاشة أثناء الحركة')
+    await page.evaluate(() => document.getAnimations().forEach((a) => a.play()))
+    const started = Date.now()
+    await page.waitForSelector('.leaf', { state: 'detached' })
+    ok(Date.now() - started < 900, 'الحركة أقل من 0.6 ثانية')
+    await page.waitForSelector('[data-gold]')
+    await tab('الرئيسية')
+    await tab('النتائج')
+    await page.waitForSelector('[data-answer]')
+    ok((await page.locator('.leaf').count()) === 0, 'لا تتكرر بعد الاطلاع')
+  },
+
+  async 'السعي: اكتمال الرصد، والفصل غير المنشور، وكشف PDF في صفحة'({ page, ok, signIn, tab, has, hasNot, pages }) {
+    await signIn('7654321')
+    await tab('السعي')
+    await has('[data-coursework]', 'رُصدت كل المواد', 'المجموع 148 من 260')
+    ok((await page.locator('[data-block=waiting]').count()) === 0, 'لا قائمة انتظار بعد الاكتمال')
+    let p = await pages()
+    ok(p.count === 1 && p.doc.includes('كشف السعي الفصلي') && p.doc.includes('زينب حيدر') && p.doc.includes('148'), 'كشف مكتمل في صفحة واحدة')
+    await page.click('.segmented button:has-text("الفصل الثاني")')
+    await has('[data-empty]', 'لم يُنشر بعد')
+    ok((await page.locator('[aria-label="حفظ كشف السعي PDF"]').count()) === 0, 'لا PDF لما لم يُنشر')
+    await signIn('1234567')
+    await tab('السعي')
+    await has('[data-coursework]', 'رُصدت 6 من 7 مواد')
+    await has('[data-block=waiting]', 'اللغة الإنجليزية')
+    await hasNot('main', /نظري|عملي|%|المجموع/, 'مجموع كل مادة وحده')
+    p = await pages()
+    ok(p.count === 1 && p.doc.includes('رُصدت 6 من 7 مواد') && !p.doc.includes('187') && p.doc.includes('نسخة للاطلاع'), 'كشف غير مكتمل بلا مجموع عام')
+  },
+
+  async 'المراحل الأربع: سجل النتائج بحالة كل عام، من الأقدم إلى الأحدث'({ page, ok, signIn, tab, has, closed }) {
+    await signIn('4444444')
+    await tab('النتائج')
+    await page.click('.bar h1 button')
+    const titles = (await page.locator(`${DIALOG} .block-title`).allInnerTexts()).map((x) => x.replace(/\u2060/g, '').replace(/\u00a0/g, ' '))
+    ok(titles.map((x) => /الأولى|الثانية|الثالثة|الرابعة/.exec(x)?.[0]).join() === 'الأولى,الثانية,الثالثة,الرابعة', `ترتيب المراحل: ${titles}`)
+    // السجل بحالة كل عام، والمعروضة مؤشَّرة
+    const record = (await page.locator(`${DIALOG} .rows button`).allInnerTexts()).map((x) => x.replace(/\s+/g, ' ').trim())
+    ok(record.join('|') === 'النتيجة السنوية ناجح|النتيجة السنوية ناجح (الدور الثاني)|النتيجة السنوية ناجح|نتيجة الفصل الأول ناجح', `سجل النتائج: ${record}`)
+    ok((await page.locator(`${DIALOG} [aria-current=true]`).innerText()).includes('نتيجة الفصل الأول'), 'المعروضة الآن مؤشَّرة')
+    await page.keyboard.press('Escape')
+    await closed()
+    for (const [stage, year] of [['الأولى', '2023 – 2024'], ['الثانية', '2024 – 2025'], ['الثالثة', '2025 – 2026']]) {
+      await page.click('.bar h1 button')
+      await page.locator(`${DIALOG} .block-section`, { hasText: stage }).locator('button').click()
+      await closed()
+      await page.waitForFunction((y) => document.querySelector('.bar').innerText.replace(/\u2060/g, '').replace(/\u00a0/g, ' ').includes(y), year)
+      await has('[data-answer]', 'ناجح')
+    }
+    await tab('السعي')
+    await page.click('.bar h1 button')
+    ok((await page.locator(`${DIALOG} .rows > li`).count()) === 4, 'اختيار العام يتسع لأربع مراحل')
+    await page.click(`${DIALOG} button:has-text("المرحلة الأولى")`)
+    await has('[data-empty]', 'لم يُنشر بعد')
+  },
+
+  async 'إثبات النتيجة: الرمز والنسخ والمشاركة وPDF، ودليل القراءة'({ ctx, page, ok, signIn, tab, has, pages, closed }) {
+    await ctx.grantPermissions(['clipboard-read', 'clipboard-write'])
+    await page.addInitScript(() => Object.defineProperty(navigator, 'share', { value: async (d) => void (window.shared = d), configurable: true }))
+    await signIn('1234567')
+    await tab('النتائج')
+    // العام السابق: النتيجة السنوية بفصليها
+    await page.click('.bar h1 button')
+    await page.click(`${DIALOG} button:has-text("النتيجة السنوية")`)
+    await closed()
+    await has('main', 'الفصل الأول', 'الفصل الثاني', 'بقرار', 'في الدور الثاني')
+    let p = await pages()
+    ok(p.count === 1, 'النتيجة السنوية في صفحة واحدة')
+    for (const x of ['نتيجة الامتحانات النهائية', 'نسخة للاطلاع', 'رمز التحقق', 'معتمد من اللجنة الامتحانية', 'علي حسين كاظم الموسوي']) ok(p.doc.includes(x), `الوثيقة فيها «${x}»`)
+    ok((await page.locator('.doc .doc-qr svg path').count()) === 1, 'وفيها رمز QR')
+    ok((await page.locator('main img, main .doc-qr').count()) === 0, 'والشاشة بلا ختم ولا QR')
+    await page.click('button:has-text("إثبات النتيجة")')
+    await has(DIALOG, 'DEMO-0001-PREV', 'الوثيقة الرسمية تصدر من اللجنة')
+    await page.click(`${DIALOG} button:has-text("نسخ رابط التحقق")`)
+    await page.waitForSelector('.toast:has-text("نُسخ")')
+    ok((await page.evaluate(() => navigator.clipboard.readText())).includes('#/verify/'), 'نُسخ رابط التحقق')
+    await page.click(`${DIALOG} button:has-text("مشاركة")`)
+    ok((await page.evaluate(() => window.shared.url)).includes('#/verify/'), 'ومشاركته')
+    // حفظ PDF يفتح نافذة الطباعة باسم ملف مفهوم
+    await page.evaluate(() => (window.print = () => (window.printed = document.title)))
+    await page.click(`${DIALOG} button:has-text("حفظ النتيجة PDF")`)
+    await page.waitForFunction(() => window.printed)
+    ok((await page.evaluate(() => window.printed)) === 'النتيجة السنوية المرحلة الأولى - علي حسين كاظم الموسوي', 'اسم الملف: النتيجة والمرحلة والاسم')
+    await closed()
+    await page.click('button:has-text("كيف تُقرأ النتيجة؟")')
+    await has(DIALOG, 'ناجح بالتحميل', 'مكمل', 'راسب', 'امتياز', '90 – 100', 'عند ملاحظة خطأ')
+  },
+
+  async 'إخفاء الدرجات: في كل الشاشات، ويبقى بعد إعادة الفتح'({ page, ok, signIn, tab, hasNot, closed, shot }) {
+    await signIn('8888888')
+    await tab('النتائج')
+    await page.waitForSelector('[data-answer]')
+    await page.click('[aria-label="إخفاء الدرجات"]')
+    const secret = /راسب|ضعيف|جيد|متوسط|مقبول|امتياز|لم تُجتز|38/
+    await hasNot('main', secret, 'النتيجة مخفية')
+    ok((await page.locator('[data-block=failed], [data-answer]').count()) === 0, 'ولا يُستدل عليها من ترتيب المواد')
+    await shot('06-hidden')
+    await page.reload()
+    await page.waitForSelector(NAV)
+    for (const t of ['الرئيسية', 'السعي', 'النتائج', 'حسابي']) {
+      await tab(t)
+      await hasNot('main', secret, `الإخفاء باقٍ في «${t}» بعد إعادة الفتح`)
+    }
+    await tab('النتائج')
+    await page.click('.bar h1 button')
+    await hasNot(DIALOG, secret, 'وفي سجل النتائج')
+    await page.keyboard.press('Escape')
+    await closed()
+    await page.click('main button:has-text("إظهار النتيجة")')
+    await page.waitForSelector('[data-answer=fail]')
+  },
+
+  async 'حسابي: البيانات، والمظهر، وتغيير الرمز، والخروج بتأكيد'({ page, ok, signIn, tab, has, closed, shot }) {
+    await signIn('1234567')
+    await tab('حسابي')
+    await has('[data-account]', 'علي حسين كاظم الموسوي', '1234567', 'تقنيات الأشعة والسونار', 'المرحلة الثانية', 'الصباحية')
+    await has('main', 'م.م سفيان محمد', 'الإصدار')
+    await shot('07-account')
+    const theme = () => page.evaluate(() => [document.documentElement.classList.contains('dark'), document.querySelector('meta[name=theme-color]').content, localStorage.getItem('portal.theme')].join())
+    await page.click('.segmented button:has-text("داكن")')
+    ok((await theme()) === 'true,#04100b,dark', `الداكن: ${await theme()}`)
+    await page.click('.segmented button:has-text("تلقائي")')
+    ok((await theme()) === 'false,#064a33,', 'التلقائي يتبع الجهاز')
+    await page.emulateMedia({ colorScheme: 'dark' })
+    await page.waitForFunction(() => document.documentElement.classList.contains('dark'))
+    await page.emulateMedia({ colorScheme: 'light' })
+    // تغيير الرمز: القصير وغير المطابق لا يُقبلان
+    await page.click('button:has-text("تغيير الرمز السري")')
+    const field = (n) => page.locator(DIALOG).getByLabel(n, { exact: true })
+    const save = () => page.click(`${DIALOG} button[type=submit]`)
+    await field('الرمز الحالي').fill(CODE)
+    await field(/^الرمز الجديد/).fill('abc')
+    await save()
+    await has('[role=alert]', '6 خانات على الأقل')
+    await field(/^الرمز الجديد/).fill('newcode2026')
+    await field('تأكيد الرمز الجديد').fill('newcode2027')
+    await save()
+    await has('[role=alert]', 'التأكيد لا يطابق')
+    await field('تأكيد الرمز الجديد').fill('newcode2026')
+    await save()
+    await page.waitForSelector('.toast:has-text("تم تغيير الرمز")')
+    await closed()
+    // الخروج بتأكيد: يمسح بيانات الطالب من الجهاز
+    await page.click('main button:has-text("تسجيل الخروج")')
+    await page.click(`${DIALOG} button:has-text("إلغاء")`)
+    await closed()
+    await page.click('main button:has-text("تسجيل الخروج")')
+    await page.click(`${DIALOG} button:has-text("خروج من هذا الجهاز")`)
+    await page.waitForSelector('.digits')
+    ok(await page.evaluate(() => !localStorage.getItem('portal.data') && !localStorage.getItem('portal.token')), 'لا تبقى بيانات على الجهاز')
+    await page.getByLabel('رقم الدخول').fill('1234567')
+    await page.fill('.field-code', 'newcode2026')
+    await page.click('button[type=submit]')
+    await page.waitForSelector(NAV)
+  },
+
+  async 'طلب إعادة النظر: التحقق، ومنع التكرار، ومتابعة الرد'({ page, ok, signIn, tab, has, dots, closed }) {
+    await signIn('7654321')
+    ok((await dots()).includes('حسابي'), 'رد جديد: نقطة على «حسابي»')
+    await has('[data-row=answer]', 'رد جديد', 'الفيزياء الشعاعية')
+    await tab('النتائج')
+    await page.click('[data-row=appeal] button')
+    await has(DIALOG, 'خلال أسبوع من إعلان النتائج')
+    const send = () => page.click(`${DIALOG} button[type=submit]`)
+    await send()
+    await has(`${DIALOG} [role=alert]`, 'المادة غير مختارة')
+    await page.selectOption(`${DIALOG} select`, 'علم الأمراض')
+    await page.fill(`${DIALOG} textarea`, 'قصير')
+    await send()
+    await has(`${DIALOG} [role=alert]`, '10 أحرف')
+    await page.fill(`${DIALOG} textarea`, 'المطلوب مراجعة ورقة الامتحان النهائي، فالدرجة أقل من المتوقع.')
+    await send()
+    await page.waitForSelector(`${DIALOG} :text("استلمت اللجنة الطلب")`)
+    await page.click(`${DIALOG} button:has-text("تم")`)
+    await closed()
+    await page.click('[data-row=appeal] button')
+    ok(/<option value="علم الأمراض" disabled/.test(await page.locator(`${DIALOG} select`).innerHTML()), 'لا طلب ثانٍ للمادة نفسها قبل الرد')
+    await page.keyboard.press('Escape')
+    await closed()
+    await tab('حسابي')
+    await has('[data-block=appeals]', 'علم الأمراض', 'بانتظار اللجنة', 'مقبول', 'رد اللجنة الامتحانية', 'رد جديد')
+    ok(!(await dots()).includes('حسابي'), 'تزول النقطة بعد الاطلاع على الرد')
+    await tab('الرئيسية')
+    ok((await page.locator('[data-row=answer]').count()) === 0, 'ويزول من الرئيسية')
+  },
+
+  async 'نتيجة محجوبة: لا درجات ولا رمز تحقق، ويبقى السعي'({ page, ok, signIn, tab, has, hasNot, shot }) {
+    await signIn('1112223')
+    await has('[data-news=withheld]', 'النتيجة محجوبة مؤقتاً', 'يرجى مراجعة اللجنة الامتحانية')
+    await page.click('[data-news] .btn')
+    await has('[data-empty]', 'محجوبة مؤقتاً', 'يرجى مراجعة اللجنة الامتحانية')
+    await hasNot('main', /التقدير|رمز التحقق|إثبات/, 'لا نتيجة ولا إثبات')
+    ok((await page.locator('.doc').count()) === 0, 'ولا وثيقة للطباعة')
+    await shot('08-withheld')
+    await tab('السعي')
+    await has('[data-coursework]', 'رُصدت 6 من 7 مواد')
+  },
+
+  async 'النوافذ: زر الرجوع يغلقها ولا يغادر الشاشة، والتركيز يعود إلى زرها'({ page, ok, signIn, tab, closed }) {
+    await signIn('5555555')
+    await tab('السعي')
+    await tab('النتائج')
+    await page.waitForSelector('[data-answer]')
+    const here = page.url()
+    const opener = 'button:has-text("إثبات النتيجة")'
+    await page.click(opener)
+    await page.waitForSelector(DIALOG)
+    await page.goBack()
+    await closed()
+    ok(page.url() === here && (await page.locator('[data-answer]').count()) === 1, 'الرجوع يغلق النافذة وحدها')
+    await page.click(opener)
+    for (let i = 0; i < 9; i++) await page.keyboard.press('Tab')
+    ok(await page.evaluate((d) => !!document.activeElement.closest(d), DIALOG), 'التنقل بلوحة المفاتيح يبقى داخلها')
+    await page.click(`${DIALOG} [aria-label="إغلاق"]`)
+    await closed()
+    ok((await page.evaluate(() => document.activeElement.innerText)).includes('إثبات النتيجة'), 'التركيز يعود إلى زرها')
+    // لا أثر لها في سجل التنقل: الرجوع التالي إلى الشاشة السابقة
+    await page.waitForFunction(() => !history.state?.sheet)
+    await page.goBack()
+    await page.waitForSelector('[data-coursework]')
+    // اختيار من القائمة ثم الرجوع
+    await page.click('.bar h1 button')
+    await page.click(`${DIALOG} button:has-text("المرحلة الأولى")`)
+    await closed()
+    await page.waitForSelector('[data-empty]')
+  },
+}
+
+;(async () => {
+  const browser = await chromium.launch()
+  const queue = Object.entries(scenarios).filter(([n]) => !process.argv[2] || n.includes(process.argv[2]))
+  const total = queue.length
+  let done = 0
+  let failed = 0
+  await Promise.all(
+    Array.from({ length: 4 }, async () => {
+      for (let next = queue.shift(); next; next = queue.shift()) {
+        const [name, run] = next
+        // حركة البوابة تُختبر بمدتها الحقيقية
+        const t = await phone(browser, name, name.startsWith('فتح نتيجة') ? { reducedMotion: 'no-preference' } : {})
+        t.page.setDefaultTimeout(8000)
+        try {
+          await run(t)
+          if (t.errors.length) throw new Error(`أخطاء في المتصفح: ${t.errors.join(' | ')}`)
+          console.log(`✔ ${++done}. ${name}`)
+        } catch (e) {
+          failed++
+          await t.page.screenshot({ path: path.join(OUT, `failed-${failed}.png`) }).catch(() => {})
+          console.error(`✗ ${name}\n  ${e.message.split('\n').slice(0, 6).join('\n  ')}`)
+        }
+        await t.ctx.close()
+      }
+    }),
+  )
+  await browser.close()
+  console.log(failed ? `\nفشل ${failed} من ${total}` : `\nنجحت كل السيناريوهات (${total})`)
+  process.exit(failed ? 1 : 0)
+})()
