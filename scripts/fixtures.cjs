@@ -39,6 +39,16 @@ const DB = {
       ann('past', { kind: 'event', title: 'ندوة انتهت', schedule: [{ d: day(-3) }] }),
     ],
   }),
+  // إشعارات النشر والرد: معرّفات السجلات كما في قاعدة البيانات
+  notified: payload('1000012', [record('0f8c1c2e-1d2f-4a7b-9c55-2b6d1f0a9e11', '2026-2027', 2, [coursework(1, 3, 2, 5), result(1, 1)]), record('7a1b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c4d', '2025-2026', 1, [result(1, 300), result(0, 200)])], {
+    appeals_open: true,
+    appeals: [{ id: 'c0ffee00-1111-4222-8333-444455556666', student_id: '0f8c1c2e-1d2f-4a7b-9c55-2b6d1f0a9e11', term: 1, kind: 'coursework', subject_name: 'مادة تجريبية 1', reason: 'طلب للتجربة يكفي طوله', status: 'accepted', response: 'رُوجع السعي وعُدّل.', created_at: ago(4), updated_at: ago(0), handled_at: ago(0) }],
+  }),
+  // محمل بمادتين: امتحان إحداهما بعيد فلا تتسع له الرئيسية فوق، والسطر الواحد يذكر مادتين
+  carried: payload('1000013', [record('c1', '2026-2027', 3, [], { full_name: NAME }), record('c0', '2025-2026', 2, [result(0, 200, snap(0, { status: 'pass_carry', statusText: 'ناجح بالتحميل' }, 5, 1))])], {
+    carried: [{ name: LONG, term: 1, stage: 2, year: '2025-2026' }, { name: 'حاسوب', term: 1, stage: 2, year: '2025-2026' }],
+    announcements: [ann('ex', { kind: 'exams', title: 'جدول الامتحانات', schedule: [...[1, 2, 3, 4, 5].map((n) => session(n, `امتحان ${n}`)), { d: day(9), t: '09:00', rows: [{ stage: 2, name: `${LONG} + حاسوب`, place: 'قاعة 7', carried: [LONG, 'حاسوب'] }, { stage: 2, name: 'مادة أخرى' }] }] })],
+  }),
   fullYear: payload('1000009', [record('y1', '2026-2027', 2, [coursework(1, 60, 5, 5), result(1, 40), coursework(2, 20, 5, 5), result(2, 10), result(0, 5, snap(0, { overallLabel: 'جيد جداً' }))])]),
   first: payload('1000008', [record('f1', '2026-2027', 1, [coursework(1, 90, 5, 5), result(1, 2, snap(1, { rank: 1 }))])], { exam_url: null }),
 }

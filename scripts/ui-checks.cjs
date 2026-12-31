@@ -253,9 +253,9 @@ const covered = () => {
       }
     }
     // أيام الامتحانات: الجدول والمواعيد والإعلان، ثم النصوص الطويلة
-    for (const id of ['9999999', ...(heavy ? [DB.notices.account.login_id] : [])]) {
+    for (const id of ['9999999', '2020202', ...(heavy ? [DB.notices.account.login_id, DB.carried.account.login_id] : [])]) {
       await page.goto('about:blank')
-      await page.goto(`${id === '9999999' ? BASE : MOCK}#/login?u=${id}&c=12345678`)
+      await page.goto(`${id.startsWith('10000') ? MOCK : BASE}#/login?u=${id}&c=12345678`)
       await page.waitForFunction((x) => JSON.parse(localStorage.getItem('portal.data') || 'null')?.account.login_id === x, id)
       await page.waitForSelector('[data-news]')
       await check(`الرئيسية ${id}`)

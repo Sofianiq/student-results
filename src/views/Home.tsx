@@ -1,12 +1,12 @@
 import { CalendarDays, ChevronDown, MessageSquareText, X } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
-import { AnnouncementRow, Body, ExamItem, Facts, IconTile } from '../components/Announce'
+import { AnnouncementRow, Body, CarriedRow, ExamItem, Facts, IconTile, StageRow } from '../components/Announce'
 import { Frame, HideButton, type Tab } from '../components/Frame'
 import { Arch } from '../components/Gate'
 import { InstallRow } from '../components/Install'
 import { PushRow } from '../components/Push'
 import { Block, Button, Forward, IconButton, Row, Secret, Tag, cx } from '../components/ui'
-import { bodyBlocks, collegeNow, examKey, examsOf, postponed, upcoming } from '../lib/announce'
+import { bodyBlocks, carriedOf, collegeNow, examKey, examsOf, isPast, postponed, upcoming } from '../lib/announce'
 import { useShared } from '../lib/context'
 import type { Push } from '../lib/push'
 import { NOUN, annKey, counted, firstName, noticeKey, timeAgo, yearLabel } from '../lib/format'
@@ -69,6 +69,10 @@ export function Home({
   const exams = [...upcoming(mine, now), ...postponed(mine)]
   const head = news.exam && examKey(news.exam)
   const under = exams.filter((e) => examKey(e) !== head).slice(0, head ? 3 : 1)
+  // والمواد المحملة التي لم يظهر امتحانها فوق ولم ينتهِ: لا يكتشفها صاحبها في آخر شاشة الجدول
+  const placed = new Set([head, ...under.map(examKey)])
+  const loads = carriedOf(data, now).filter((c, i, all) => !c.exam || ((c.exam.off || !isPast(c.exam, now)) && !placed.has(examKey(c.exam)) && all.findIndex((x) => x.exam === c.exam) === i))
+  const stages = [...new Map(loads.filter((c) => !c.exam && c.rest.length).map((c) => [c.stage, c.rest]))]
   useEffect(() => {
     for (const a of stored.announcements) {
       if (a.kind !== 'exams' || kept.has(annKey(a)) || !tagOf(a, opened) || ![news.exam, ...under].some((e) => e?.ann.id === a.id)) continue
@@ -141,6 +145,19 @@ export function Home({
               <ExamItem key={examKey(e)} e={e} now={now} />
             ))}
             {news.kind !== 'exam' && <Row name="exams" icon={<CalendarDays className="size-6 shrink-0" aria-hidden />} title="جدول الامتحانات" sub={`المتبقي: ${counted(exams.length, NOUN.exam)}`} onClick={() => openPage('#/exams')} />}
+          </ul>
+        </Block>
+      )}
+
+      {loads.length > 0 && (
+        <Block title={loads.length > 1 ? 'المواد المحملة' : 'المادة المحملة'} data-block="carried">
+          <ul className="rows">
+            {loads.map((c) =>
+              c.exam ? <ExamItem key={examKey(c.exam)} e={c.exam} now={now} /> : <CarriedRow key={`${c.stage}|${c.term}|${c.name}`} c={c} />,
+            )}
+            {stages.map(([stage, rest]) => (
+              <StageRow key={stage} stage={stage} exams={rest} onOpen={() => openPage(`#/exams/${stage}`)} />
+            ))}
           </ul>
         </Block>
       )}

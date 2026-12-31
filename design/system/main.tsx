@@ -1,7 +1,7 @@
 import { Bell, Copy, Eye, KeyRound, LogIn, LogOut, RefreshCw } from 'lucide-react'
 import { StrictMode, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import { createRoot } from 'react-dom/client'
-import { AnnouncementRow, Body, ExamItem, Facts } from '../../src/components/Announce'
+import { AnnouncementRow, Body, CarriedRow, ExamItem, Facts, StageRow } from '../../src/components/Announce'
 import { CodeField, DigitsField, Labeled } from '../../src/components/Fields'
 import { TabBar, type Tab } from '../../src/components/Frame'
 import { Arch, Gate } from '../../src/components/Gate'
@@ -214,7 +214,7 @@ function SheetDemo() {
 // تاريخ ثابت: لا تتغير الصفحة من يوم إلى يوم
 const TODAY = { d: '2027-01-01', t: '10:00' }
 const ann = (id: string, o: Partial<Announcement> = {}): Announcement => ({ id, title: 'إعلان عام', body: '', level: 'info', pinned: false, created_at: '2027-01-01T06:00:00Z', created_by_name: null, department: null, ...o })
-const exam = (o: object) => ({ d: '2027-01-02', t: '09:00', name: 'الفيزياء الشعاعية', place: 'قاعة 3', was: null, off: false, ann: ann('x'), ...o })
+const exam = (o: object) => ({ d: '2027-01-02', t: '09:00', name: 'الفيزياء الشعاعية', place: 'قاعة 3', was: null, off: false, ann: ann('x'), carried: null, subjects: [], ...o })
 
 function System() {
   return (
@@ -331,13 +331,20 @@ function System() {
         <div className="sys-pad" />
       </Both>
 
-      <Both title="الامتحانات والمواعيد" note="ورقة التقويم ليست زراً. ما مضى أو أُجّل بلا لون، وما تغيّر يُذكر معه موعده السابق.">
+      <Both title="الامتحانات والمواعيد" note="ورقة التقويم ليست زراً. ما مضى أو أُجّل بلا لون، وما تغيّر يُذكر معه موعده السابق. وامتحان المادة المحملة بين امتحانات الصف ومعه مرحلته، وما لم يذكره الجدول باسمه لا يُخمَّن موعده.">
         <Block title="المرحلة الثانية" end={<span className="text-muted">المتبقي 2</span>}>
           <ul className="rows">
             <ExamItem now={TODAY} e={exam({})} />
             <ExamItem now={TODAY} e={exam({ d: '2027-01-05', t: '11:00', name: 'علم الأمراض', place: null, was: { d: '2027-01-04', t: '09:00' } })} />
             <ExamItem now={TODAY} e={exam({ d: '2027-01-06', name: 'أجهزة الأشعة', off: true })} />
+            <ExamItem now={TODAY} e={exam({ d: '2027-01-07', name: 'الكيمياء العامة', place: 'قاعة 1', carried: 1 })} />
             <ExamItem now={TODAY} e={exam({ d: '2026-12-29', name: 'اللغة الإنجليزية 2' })} />
+          </ul>
+        </Block>
+        <Block title="المواد المحملة">
+          <ul className="rows">
+            <CarriedRow c={{ name: 'الدوائيات 1', term: 1, stage: 1, year: '2025-2026', exam: null, rest: [] }} />
+            <StageRow stage={1} exams={[exam({ name: 'الأدوية' }), exam({ d: '2027-01-05', name: 'الجراحة' }), exam({ d: '2027-01-07', name: 'التشريح', off: true })]} onOpen={() => {}} />
           </ul>
         </Block>
         <Block title="الإعلانات">

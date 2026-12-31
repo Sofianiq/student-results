@@ -5,7 +5,7 @@ import { Arch, Gate } from './components/Gate'
 import { Button, Spinner } from './components/ui'
 import { SharedContext, type Shared } from './lib/context'
 import { useHidden, useTheme } from './lib/device'
-import { latestPublished, latestResult, parseLoginHash } from './lib/logic'
+import { latestPublished, latestResult, noticeOf, parseLoginHash } from './lib/logic'
 import { usePush } from './lib/push'
 import { useSession } from './lib/store'
 import type { Announcement, Scope, Term } from './lib/types'
@@ -19,7 +19,7 @@ import { Login } from './views/Login'
 import { Results } from './views/Results'
 
 const tabOf = (hash: string): Tab => TABS.find((t) => hash === `#/${t.id}`)?.id ?? 'home'
-/** شاشات تُفتح من الرئيسية: ‎#/news و‎#/news/المعرّف و‎#/exams */
+/** شاشات تُفتح من الرئيسية: ‎#/news و‎#/news/المعرّف و‎#/exams و‎#/exams/المرحلة */
 const pageOf = (hash: string) => /^#\/(news|exams)(?:\/([\w-]+))?$/.exec(hash)
 const subscribeHash = (cb: () => void) => {
   window.addEventListener('hashchange', cb)
@@ -86,6 +86,25 @@ export default function App() {
     setCourse({ id: records[i].student_id, term })
     go('coursework')
   }
+
+  // إشعار نشر أو رد: يفتح السعي أو النتيجة أو الطلب نفسه، والرجوع منه إلى الرئيسية. وما لم يصل إلى الهاتف بعد يُجلب أولاً، مرة واحدة
+  const target = page?.[1] === 'news' && page[2] ? noticeOf(page[2]) : null
+  const asked = useRef(false)
+  useEffect(() => {
+    if (!target || !s.data) return void (asked.current = false)
+    const index = target.kind === 'appeals' ? -1 : at(target.record)
+    const there = target.kind === 'appeals' || records[index]?.items.some((x) => x.kind === target.kind && x.term === target.term)
+    if (!there && !asked.current) {
+      asked.current = true
+      return void s.refresh()
+    }
+    if (!there && s.loading) return
+    asked.current = false
+    history.replaceState(null, '', '#/home')
+    if (there && target.kind === 'results') openResult(index, target.term)
+    else if (there && target.kind === 'coursework') openCoursework(index, target.term)
+    else go(target.kind === 'appeals' ? 'account' : target.kind)
+  })
 
   // نقاط الشريط السفلي من المصدر نفسه الذي يقرؤه القوس في الرئيسية
   const dots = useMemo(() => {
@@ -186,13 +205,13 @@ export default function App() {
             </Gate>
           </>
         ) : page?.[1] === 'exams' || opened?.kind === 'exams' ? (
-          <Exams data={data} onRead={s.readAnnouncement} onBack={back} />
+          <Exams key={hash} data={data} stage={page?.[1] === 'exams' ? Number(page[2]) || undefined : undefined} onRead={s.readAnnouncement} onBack={back} />
         ) : opened ? (
           <AnnouncementView key={opened.id} a={opened} seen={s.seen} onRead={s.readAnnouncement} onBack={back} />
-        ) : page?.[2] && s.loading ? (
-          // فُتح من إشعار، والإعلان في الطريق
-          <Frame bar={<h1>الإعلانات</h1>}>
-            <Arch role="status" eyebrow={<Spinner className="mx-auto size-8" />} headline="جارٍ تحميل الإعلان" />
+        ) : page?.[2] && (target || s.loading) ? (
+          // فُتح من إشعار، وما يفتحه في الطريق
+          <Frame bar={<h1>{target ? 'بوابة الطالب' : 'الإعلانات'}</h1>}>
+            <Arch role="status" eyebrow={<Spinner className="mx-auto size-8" />} headline={target ? 'جارٍ التحميل' : 'جارٍ تحميل الإعلان'} />
           </Frame>
         ) : page?.[2] ? (
           <MissingAnnouncement onBack={back} onAll={() => openPage('#/news')} />

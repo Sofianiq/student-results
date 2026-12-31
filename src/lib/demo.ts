@@ -1,6 +1,6 @@
 // وضع تجريبي: بيانات وهمية بالكامل تُستخدم عندما لا تكون قاعدة البيانات مربوطة (للمعاينة والاختبار)
 import { collegeNow } from './announce'
-import type { Announcement, CourseworkSnapshot, PortalData, ResultRow, ResultSnapshot, StudentRecord } from './types'
+import type { Announcement, Carried, CourseworkSnapshot, PortalData, ResultRow, ResultSnapshot, StudentRecord } from './types'
 
 export const DEMO_ACCOUNTS = [
   { login: '1234567', code: '12345678', hint: 'طالب ناجح' },
@@ -11,6 +11,7 @@ export const DEMO_ACCOUNTS = [
   { login: '6666666', code: '12345678', hint: 'ناجح بالتحميل' },
   { login: '8888888', code: '12345678', hint: 'راسب' },
   { login: '9999999', code: '12345678', hint: 'أيام الامتحانات' },
+  { login: '2020202', code: '12345678', hint: 'محمل في أيام الامتحانات' },
 ]
 
 const ok = (name: string, units: number, label: string, note = 'ناجح'): ResultRow => ({ name, units, label, note, tone: 'ok' })
@@ -199,6 +200,9 @@ const record = (id: string, name: string, year: string, stage: number, items: St
   items,
 })
 
+/** كما تستخرجها قاعدة البيانات من النتيجة السنوية السابقة */
+const carriedFrom = (annual: ResultSnapshot): Carried[] => annual.sections.flatMap((x) => x.rows.filter((r) => r.tone === 'carry').map((r) => ({ name: r.name, term: x.term, stage: 1, year: '2025-2026' })))
+
 const base = (login: string, records: StudentRecord[]): PortalData => ({
   account: { login_id: login, code_changed: false },
   college: { university_name: 'جامعة السراج الأهلية', college_name: 'كلية التقنيات الصحية والطبية' },
@@ -290,6 +294,22 @@ export function demoData(login: string): PortalData {
       notice: null,
       announcements: examDays(),
     }
+  if (login === '2020202') {
+    // محمل بمادتين من المرحلة الأولى: ذكر الجدول إحداهما باسمها، والثانية لا
+    const annual = stage1Annual('pass_carry', ['الكيمياء العامة', 'فيزياء الذرة'])
+    const [table, ...rest] = examDays()
+    const load = 'الكيمياء العامة'
+    const schedule = [...table.schedule!.map((s) => ({ ...s, rows: s.rows!.filter((r) => r.name !== load) })), { d: inDays(2), t: '09:00', rows: [{ stage: 1, name: load, place: 'قاعة 1', carried: [load] }] }]
+    return {
+      ...base(login, [
+        record('demo0020now', 'كرار ماجد عبد الحسن الساعدي', '2026-2027', 2, [{ term: 1, kind: 'coursework', published_at: days(40), data: cw1 }]),
+        record('demo0020prev', 'كرار ماجد عبد الحسن الساعدي', '2025-2026', 1, [{ term: 0, kind: 'results', published_at: days(120), data: annual }]),
+      ]),
+      notice: null,
+      announcements: [{ ...table, schedule: schedule.sort((a, b) => a.d.localeCompare(b.d)) }, ...rest],
+      carried: carriedFrom(annual),
+    }
+  }
   if (login === '4444444') {
     // طالب في المرحلة الرابعة: يتنقل بين مراحله الأربع ويرى نتيجة كل سنة
     const name = 'حسن فاضل عباس الجبوري'
@@ -311,10 +331,13 @@ export function demoData(login: string): PortalData {
       '6666666': ['demo0006', 'حيدر عباس فاضل الربيعي', 2, stage1Annual('pass_carry', ['الكيمياء العامة', 'فيزياء الذرة'])] as const,
       '8888888': ['demo0008', 'مريم خالد إبراهيم الدليمي', 1, stage1Annual('fail', ['الفيزياء العامة', 'الكيمياء العامة', 'علم الفسلجة العام', 'فيزياء الذرة', 'البايولوجي الإشعاعي'])] as const,
     }[login]
-    return base(login, [
-      record(`${id}now`, name, '2026-2027', stage, [{ term: 1, kind: 'coursework', published_at: days(3), data: cwStart }]),
-      record(`${id}prev`, name, '2025-2026', 1, [{ term: 0, kind: 'results', published_at: days(2), data: annual }]),
-    ])
+    return {
+      ...base(login, [
+        record(`${id}now`, name, '2026-2027', stage, [{ term: 1, kind: 'coursework', published_at: days(3), data: cwStart }]),
+        record(`${id}prev`, name, '2025-2026', 1, [{ term: 0, kind: 'results', published_at: days(2), data: annual }]),
+      ]),
+      carried: carriedFrom(annual),
+    }
   }
   if (login === '1112223') {
     // نتيجة محجوبة مؤقتاً: كما يرسلها الخادم — السعي فقط، دون نتائج ولا رمز تحقق

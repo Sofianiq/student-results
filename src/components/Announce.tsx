@@ -1,9 +1,9 @@
-import { CalendarClock, CalendarPlus, CircleAlert, ExternalLink, Megaphone, Share2, TriangleAlert, type LucideIcon } from 'lucide-react'
+import { BookOpen, CalendarClock, CalendarPlus, CircleAlert, ExternalLink, Megaphone, Share2, TriangleAlert, type LucideIcon } from 'lucide-react'
 import { useShared } from '../lib/context'
-import { bodyBlocks, collegeNow, dateText, dayName, eventOf, icsOf, inlineParts, isPast, relDay, timeText, type BodyBlock, type CalendarItem, type Exam, type Fact, type Part } from '../lib/announce'
-import { keepNumber, timeAgo } from '../lib/format'
+import { bodyBlocks, carriedText, collegeNow, dateText, dayName, eventOf, examKey, icsOf, inlineParts, isPast, relDay, timeText, type BodyBlock, type CalendarItem, type CarriedSubject, type Exam, type Fact, type Part } from '../lib/announce'
+import { keepNumber, stageLabel, timeAgo } from '../lib/format'
 import type { Announcement } from '../lib/types'
-import { annSource } from '../lib/view'
+import { TERM_TEXT, annSource } from '../lib/view'
 import { Row, Tag, cx } from './ui'
 
 const ICON = 'size-6 shrink-0'
@@ -70,6 +70,7 @@ export function ExamItem({ e, now }: { e: Exam; now: { d: string; t: string } })
             {keepNumber(e.name)}
           </span>
           {e.off ? <small className="is-warn-text">أُجّل إلى إشعار آخر</small> : <small>{[e.t && timeText(e.t), e.place && keepNumber(e.place)].filter(Boolean).join(' · ') || dateText(e.d)}</small>}
+          {e.carried && <small className="is-warn-text">{carriedText(e.carried)}</small>}
           {e.was && !past && !e.off && (
             <small className="is-warn-text">
               الموعد السابق: {dayName(e.was.d)}{' '}
@@ -85,6 +86,51 @@ export function ExamItem({ e, now }: { e: Exam; now: { d: string; t: string } })
     </li>
   )
 }
+
+/** مادة محملة لا يذكرها الجدول باسمها: من أي مرحلة وفصل. below: امتحانات مرحلتها في آخر الشاشة لا بعدها */
+export function CarriedRow({ c, below }: { c: CarriedSubject; below?: boolean }) {
+  const where = `لم يُنشر موعد امتحان باسمها${!c.rest.length ? ' بعد' : below ? '. تُراجع امتحانات مرحلتها أدناه' : ''}`
+  return (
+    <Row
+      name="carried"
+      icon={<IconTile icon={BookOpen} />}
+      title={<span className="font-bold">{keepNumber(c.name)}</span>}
+      sub={
+        <>
+          <span className="is-warn-text">
+            {carriedText(c.stage)}، {TERM_TEXT[c.term]}
+          </span>
+          <br />
+          {where}
+        </>
+      }
+    />
+  )
+}
+/** امتحانات مرحلة المادة المحملة، سطر لكل امتحان: يعرف صاحبها مادته منها وإن اختلف اسمها في الجدول */
+export const StageRow = ({ stage, exams, onOpen }: { stage: number; exams: Exam[]; onOpen: () => void }) => (
+  <Row name={`lines-${stage}`} title={`امتحانات ${stageLabel(stage)}`} onClick={onOpen}>
+    <ul className="rows rows-tight pb-2">
+      {exams.map((e) => (
+        <li key={examKey(e)} className="row row-tight">
+          <span className="grow text-ink">{keepNumber(e.name)}</span>
+          <span className="end text-xs">
+            {e.off ? (
+              'أُجّل'
+            ) : (
+              <>
+                {dayName(e.d)}{' '}
+                <span className="num" dir="ltr">
+                  {Number(e.d.slice(8))}/{Number(e.d.slice(5, 7))}
+                </span>
+              </>
+            )}
+          </span>
+        </li>
+      ))}
+    </ul>
+  </Row>
+)
 
 /** اليوم والساعة والمكان في صف واحد تحت العنوان */
 export const Facts = ({ facts }: { facts: Fact[] }) => (
