@@ -4,9 +4,11 @@ import { AnnouncementRow, Body, ExamItem, Facts, IconTile } from '../components/
 import { Frame, HideButton, type Tab } from '../components/Frame'
 import { Arch } from '../components/Gate'
 import { InstallRow } from '../components/Install'
+import { PushRow } from '../components/Push'
 import { Block, Button, Forward, IconButton, Row, Secret, Tag, cx } from '../components/ui'
 import { bodyBlocks, collegeNow, examKey, examsOf, postponed, upcoming } from '../lib/announce'
 import { useShared } from '../lib/context'
+import type { Push } from '../lib/push'
 import { NOUN, annKey, counted, firstName, noticeKey, timeAgo, yearLabel } from '../lib/format'
 import { APPEAL_STATUS_TEXT, latestPublished } from '../lib/logic'
 import type { Announcement, PortalData, Scope } from '../lib/types'
@@ -17,6 +19,7 @@ const HIDE_CODE_TIP = 'portal.tip.code'
 const greeting = (h = new Date().getHours()) => (h >= 4 && h < 12 ? 'صباح الخير' : 'مساء الخير')
 
 export function Home({
+  push,
   data: stored,
   seen: opened,
   markSeen,
@@ -27,6 +30,7 @@ export function Home({
   openResult,
   openCoursework,
 }: {
+  push: Push
   data: PortalData
   seen: Set<string>
   markSeen: (k: string[]) => void
@@ -140,6 +144,12 @@ export function Home({
           </ul>
         </Block>
       )}
+
+      <div className="px-4 pt-3 empty:hidden" data-block="push">
+        <ul className="rows empty:hidden">
+          <PushRow push={push} dismissible />
+        </ul>
+      </div>
 
       {above && announcements}
 

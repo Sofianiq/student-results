@@ -394,6 +394,27 @@ const scenarios = {
     await page.waitForSelector('[data-answer=fail]')
   },
 
+  async 'إشعارات الهاتف: دعوة تُغلق، وتفعيل بموافقة الهاتف، وإيقاف من حسابي'({ page, ctx, ok, signIn, tab }) {
+    await ctx.addInitScript(() => {
+      Object.defineProperty(Notification, 'permission', { get: () => localStorage.getItem('test.permission') || 'default' })
+      Notification.requestPermission = async () => (localStorage.setItem('test.permission', 'granted'), 'granted')
+    })
+    await signIn('1234567')
+    const row = (state) => page.locator(`li[data-push=${state}]`)
+    await page.click('button[aria-label="إخفاء دعوة الإشعارات"]')
+    ok((await page.locator('li[data-push]').count()) === 0, 'الدعوة أُغلقت')
+    await tab('حسابي')
+    await row('off').locator('button').click()
+    await page.waitForSelector('text=فُعّلت الإشعارات على هذا الهاتف')
+    await row('on').locator('button').click()
+    await page.click(`${DIALOG} button:has-text("إيقاف الإشعارات")`)
+    await row('off').waitFor()
+    await page.evaluate(() => localStorage.setItem('test.permission', 'denied'))
+    await page.reload()
+    await row('blocked').locator('button').click()
+    await page.waitForSelector(`${DIALOG} >> text=من إعدادات الهاتف`)
+  },
+
   async 'حسابي: البيانات، والمظهر، وتغيير الرمز، والخروج بتأكيد'({ page, ok, signIn, tab, has, closed, shot }) {
     await signIn('1234567')
     await tab('حسابي')

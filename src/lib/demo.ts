@@ -230,6 +230,7 @@ const base = (login: string, records: StudentRecord[]): PortalData => ({
   appeals_open: true,
   appeals_note: 'تُقبل طلبات إعادة النظر خلال أسبوع من إعلان النتائج.',
   appeals: [],
+  push_key: 'demo',
   server_time: new Date().toISOString(),
 })
 
