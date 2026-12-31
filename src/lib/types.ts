@@ -58,6 +58,27 @@ export interface StudentRecord {
   items: Item[]
 }
 
+/** التاريخ «2027-01-02» والوقت «09:00» كما كتبتهما اللجنة، بتوقيت الكلية */
+export interface When {
+  d: string
+  t?: string | null
+}
+export interface ExamRow {
+  stage: number
+  name: string
+  place?: string | null
+  /** موعده قبل أن يتغيّر */
+  was?: When | null
+}
+/** امتحانات قسم الطالب في تاريخ ووقت واحد. وللموعد عنصر واحد بلا صفوف */
+export interface Session extends When {
+  shift?: Shift | null
+  place?: string | null
+  /** أُجّلت امتحاناته إلى إشعار آخر */
+  off?: boolean
+  rows?: ExamRow[]
+}
+
 export interface Announcement {
   id: string
   title: string
@@ -67,6 +88,16 @@ export interface Announcement {
   created_at: string
   created_by_name: string | null
   department: string | null
+  /** ما يلي غير موجود قبل تحديث قاعدة بيانات اللجنة إلى الإصدار 21 */
+  kind?: 'general' | 'event' | 'exams'
+  schedule?: Session[] | null
+  link_url?: string | null
+  link_label?: string | null
+  /** يزيد حين تنبّه اللجنة إلى تعديل: يعود الإعلان جديداً */
+  revision?: number
+  revised_at?: string | null
+  /** فتحه الطالب بنسخته هذه، على أي جهاز */
+  seen?: boolean
 }
 
 export type AppealStatus = 'pending' | 'reviewing' | 'accepted' | 'rejected'

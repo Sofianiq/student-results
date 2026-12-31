@@ -7,15 +7,19 @@ import { SharedContext, type Shared } from './lib/context'
 import { useHidden, useTheme } from './lib/device'
 import { latestPublished, latestResult, parseLoginHash } from './lib/logic'
 import { useSession } from './lib/store'
-import type { Scope, Term } from './lib/types'
+import type { Announcement, Scope, Term } from './lib/types'
 import { freshOf, latestCoursework } from './lib/view'
 import { Account } from './views/Account'
+import { AnnouncementView, Announcements, MissingAnnouncement } from './views/Announcements'
 import { Coursework } from './views/Coursework'
+import { Exams } from './views/Exams'
 import { Home } from './views/Home'
 import { Login } from './views/Login'
 import { Results } from './views/Results'
 
 const tabOf = (hash: string): Tab => TABS.find((t) => hash === `#/${t.id}`)?.id ?? 'home'
+/** شاشات تُفتح من الرئيسية: ‎#/news و‎#/news/المعرّف و‎#/exams */
+const pageOf = (hash: string) => /^#\/(news|exams)(?:\/([\w-]+))?$/.exec(hash)
 const subscribeHash = (cb: () => void) => {
   window.addEventListener('hashchange', cb)
   return () => window.removeEventListener('hashchange', cb)
@@ -37,6 +41,16 @@ export default function App() {
     window.location.hash = `#/${t}`
     window.scrollTo({ top: 0 })
   }, [])
+  // «رجوع» يعود إلى حيث كان الطالب، كزر الهاتف. ومن فتح رابطاً مباشراً يعود إلى الرئيسية
+  const page = pageOf(hash)
+  const inside = useRef(false)
+  const openPage = useCallback((path: string) => {
+    inside.current = true
+    window.location.hash = path
+    window.scrollTo({ top: 0 })
+  }, [])
+  const back = useCallback(() => (inside.current ? history.back() : go('home')), [go])
+  const openAnnouncement = useCallback((a: Pick<Announcement, 'id' | 'kind'>) => openPage(a.kind === 'exams' ? '#/exams' : `#/news/${a.id}`), [openPage])
 
   const records = s.data?.records ?? NO_RECORDS
   const at = (id: string | null | undefined) => records.findIndex((r) => r.student_id === id)
@@ -97,7 +111,7 @@ export default function App() {
   )
 
   // عنوان الصفحة يتبع الشاشة (لقارئ الشاشة وسجل المتصفح)
-  const title = !token ? 'بوابة الطالب' : `${TABS.find((t) => t.id === tab)!.label} | بوابة الطالب`
+  const title = !token ? 'بوابة الطالب' : `${page ? { news: 'الإعلانات', exams: 'جدول الامتحانات' }[page[1]] : TABS.find((t) => t.id === tab)!.label} | بوابة الطالب`
   useEffect(() => {
     document.title = title
   }, [title])
@@ -142,6 +156,7 @@ export default function App() {
   }
 
   const data = s.data
+  const opened = page?.[2] ? data.announcements.find((a) => a.id === page[2]) : undefined
   return (
     <SharedContext value={shared}>
       <div className="app">
@@ -159,8 +174,16 @@ export default function App() {
               </Arch>
             </Gate>
           </>
+        ) : page?.[1] === 'exams' || opened?.kind === 'exams' ? (
+          <Exams data={data} onRead={s.readAnnouncement} onBack={back} />
+        ) : opened ? (
+          <AnnouncementView key={opened.id} a={opened} seen={s.seen} onRead={s.readAnnouncement} onBack={back} />
+        ) : page?.[2] ? (
+          <MissingAnnouncement onBack={back} onAll={() => openPage('#/news')} />
+        ) : page ? (
+          <Announcements data={data} seen={s.seen} onOpen={openAnnouncement} onBack={back} />
         ) : tab === 'home' ? (
-          <Home data={data} seen={s.seen} markSeen={s.markSeen} go={go} openResult={openResult} openCoursework={openCoursework} />
+          <Home data={data} seen={s.seen} markSeen={s.markSeen} onRead={s.readAnnouncement} go={go} openPage={openPage} openAnnouncement={openAnnouncement} openResult={openResult} openCoursework={openCoursework} />
         ) : tab === 'coursework' ? (
           <Coursework data={data} index={at(reading.id)} term={reading.term} onPick={openCoursework} markSeen={s.markSeen} onAppeal={s.createAppeal} />
         ) : tab === 'results' ? (

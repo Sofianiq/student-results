@@ -83,7 +83,7 @@ export function seenOnFirstVisit(data: PortalData): string[] {
   const old = (iso: string | null) => !iso || now - Date.parse(iso) > RECENT
   return [
     ...data.records.flatMap((rec) => rec.items.filter((it) => old(it.published_at)).map((it) => itemKey(rec, it))),
-    ...data.announcements.filter((a) => old(a.created_at)).map(annKey),
+    ...data.announcements.filter((a) => old(a.revised_at ?? a.created_at)).map(annKey),
     ...(data.appeals ?? []).filter((a) => old(a.handled_at)).map(appealKey),
   ]
 }

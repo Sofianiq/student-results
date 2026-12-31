@@ -237,9 +237,35 @@ const covered = () => {
       if (id === '5555555') {
         await sheet('اختيار الخروج', 'main button:has-text("تسجيل الخروج")')
         await sheet('تغيير الرمز', 'button:has-text("تغيير الرمز السري")')
+        // إعلانات من قاعدة بيانات أقدم: بلا نوع ولا موعد
         await tab('الرئيسية')
+        for (let i = 0; i < 2; i++) {
+          await page.click('[data-news=announcement] .btn')
+          await page.waitForSelector('[data-ann]')
+          await check('إعلان')
+          await page.click('[aria-label="رجوع"]')
+          await page.waitForSelector('[data-news]')
+        }
         await page.waitForSelector('[data-news=none]')
         await check('الرئيسية بلا جديد')
+      }
+    }
+    // أيام الامتحانات: الجدول والمواعيد والإعلان، ثم النصوص الطويلة
+    for (const id of ['9999999', ...(heavy ? [DB.notices.account.login_id] : [])]) {
+      await page.goto('about:blank')
+      await page.goto(`${id === '9999999' ? BASE : MOCK}#/login?u=${id}&c=12345678`)
+      await page.waitForFunction((x) => JSON.parse(localStorage.getItem('portal.data') || 'null')?.account.login_id === x, id)
+      await page.waitForSelector('[data-news]')
+      await check(`الرئيسية ${id}`)
+      await fold(`الرئيسية ${id}`, ['[data-news] .btn'])
+      await end(`الرئيسية ${id}`)
+      for (const hash of ['#/exams', '#/news', ...(await page.evaluate(() => JSON.parse(localStorage['portal.data']).announcements.filter((a) => a.kind !== 'exams').map((a) => `#/news/${a.id}`))), '#/news/none']) {
+        await page.evaluate((h) => (location.hash = h), hash)
+        await page.waitForSelector(hash === '#/exams' ? '[data-exams]' : hash === '#/news' ? '[data-news-list]' : hash.endsWith('none') ? 'text=غير متاح' : `[data-ann="${hash.slice(7)}"]`)
+        if (hash === '#/exams') while (await page.locator('[aria-expanded=false]').count()) await page.locator('[aria-expanded=false]').first().click()
+        await page.evaluate(() => window.scrollTo(0, 0))
+        await check(`${hash} ${id}`)
+        await end(`${hash} ${id}`)
       }
     }
     await ctx.close()

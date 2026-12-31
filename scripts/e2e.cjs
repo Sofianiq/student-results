@@ -139,7 +139,7 @@ const scenarios = {
     ok(await visible('[data-news] .btn-primary'), 'زر عرض النتيجة ظاهر دون تمرير')
     for (const s of ['[data-news]', '[data-block=year]']) await hasNot(s, /ناجح|راسب|مكمل|محمل/, 'لا تُكشف الحالة قبل فتح النتيجة')
     await hasNot('main', /لم تُعلن/, 'لا يُقال إنها لم تُعلن')
-    ok((await dots()).join() === 'السعي,النتائج', `النقاط على الجديد وحده: ${await dots()}`)
+    ok((await dots()).join() === 'الرئيسية,السعي,النتائج', `النقاط على الجديد وحده: ${await dots()}`)
     await shot('02-home-new-result')
     await page.click('[data-news] .btn-primary')
     await page.waitForSelector('[data-answer=pass]')
@@ -154,12 +154,105 @@ const scenarios = {
     await hasNot('main', /%|المجموع/, 'لا نسبة ولا مجموع قبل رصد كل المواد')
     ok(await visible('[data-block=waiting] li:last-child'), 'المواد التسع في شاشة واحدة')
     await shot('04-coursework')
-    ok((await dots()).join() === '', 'لا نقاط بعد فتح كل جديد')
+    ok((await dots()).join() === 'الرئيسية', 'بقيت الإعلانات التي لم تُفتح')
+    // المهم في القوس أولاً، ثم العادي؛ وما فُتح لا يعود
     await tab('الرئيسية')
+    for (const [eyebrow, title] of [['إعلان مهم', 'موعد امتحانات الدور الثاني'], ['إعلان جديد', 'استلام وثائق النجاح']]) {
+      await has('[data-news=announcement]', eyebrow, title)
+      await page.click('[data-news] .btn-primary')
+      await page.waitForSelector('[data-ann]')
+      await has('main', title)
+      await page.click('[aria-label="رجوع"]')
+      await page.waitForSelector('[data-news]')
+    }
+    ok((await dots()).join() === '', 'لا نقاط بعد فتح كل جديد')
     await page.waitForSelector('[data-news=none]')
     await has('[data-news]', 'بانتظار نتيجة الفصل الأول', 'آخر ما نُشر: نتيجة المرحلة الأولى')
     await page.click('[data-news] .btn')
     await page.waitForSelector('[data-answer=pass]')
+  },
+
+  async 'أيام الامتحانات: امتحان الغد في القوس، وجدول مرحلته وحدها، والتقويم والمشاركة'({ page, ctx, ok, signIn, has, hasNot, visible, dots, shot }) {
+    const DAYS = ['الأحد', 'الاثنين', 'الثلاثاء', 'الأربعاء', 'الخميس', 'الجمعة', 'السبت']
+    const day = (n) => new Date(Date.parse(`${new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Baghdad' }).format()}T00:00:00Z`) + n * 864e5)
+    await signIn('9999999')
+    await has('[data-news=exam]', 'امتحان الغد', 'جدول جديد', 'الفيزياء الشعاعية', DAYS[day(1).getUTCDay()], '9:00 صباحاً', 'قاعة 3')
+    ok(await visible('[data-news] .btn'), 'الامتحان وزر الجدول دون تمرير')
+    ok((await page.locator('[data-gold]').count()) === 1, 'تُضاء البوابة لجدول لم يره')
+    await hasNot('[data-block=exams]', /الفيزياء الشعاعية|الفيزياء العامة/, 'لا يتكرر امتحان القوس، ولا يظهر امتحان مرحلة أخرى')
+    await has('[data-block=exams]', 'التشريح الشعاعي للرأس والأطراف العليا', 'بعد 3 أيام', 'علم الأمراض', 'الموعد السابق')
+    // ما لم يُقرأ من الإعلانات قبل وضع العام
+    ok(await page.evaluate(() => document.querySelector('[data-block=announcements]').getBoundingClientRect().top < document.querySelector('[data-block=year]').getBoundingClientRect().top), 'الإعلانات الجديدة أولاً')
+    await shot('30-home-exam')
+
+    await page.click('[data-news] .btn')
+    await page.waitForSelector('[data-exams="4"]')
+    ok((await page.title()).startsWith('جدول الامتحانات'), 'عنوان الصفحة')
+    ok((await page.$$eval('[data-block=mine] [data-exam=next]', (x) => x.length)) === 4, 'امتحانات مرحلته الباقية')
+    await hasNot('[data-block=mine]', /الفيزياء العامة|اللغة الإنجليزية/, 'لا امتحان مرحلة أخرى، وما انتهى مطوي')
+    await page.click('[data-row=done] button')
+    await has('[data-row=done]', 'اللغة الإنجليزية 2', 'انتهى')
+    await has('[data-block=notes]', 'تعليمات القاعة', 'إحضار هوية الجامعة')
+    await page.click('[data-row=stage-3] button')
+    await has('[data-row=stage-3]', 'التصوير المقطعي', 'الرنين المغناطيسي 1')
+    await shot('31-exams')
+    // التقويم: ما بقي من امتحاناته وحده، بمعرّفات لا تتكرر
+    const [file] = await Promise.all([page.waitForEvent('download'), page.click('[data-row=calendar] button')])
+    const ics = fs.readFileSync(await file.path(), 'utf8').replace(/\r\n /g, '')
+    ok(file.suggestedFilename().endsWith('.ics') && (ics.match(/BEGIN:VEVENT/g) || []).length === 4 && ics.includes('SUMMARY:امتحان الفيزياء الشعاعية') && !ics.includes('الفيزياء العامة'), 'ملف التقويم')
+    ok(ics.includes(`DTSTART:${day(1).toISOString().slice(0, 10).replace(/-/g, '')}T060000Z`), 'الوقت بتوقيت الكلية')
+    await ctx.grantPermissions(['clipboard-read', 'clipboard-write'])
+    await page.evaluate(() => Object.defineProperty(navigator, 'share', { value: undefined, configurable: true }))
+    await page.click('[data-row=share] button')
+    await page.waitForSelector('.toast:has-text("نُسخ النص")')
+    const copied = await page.evaluate(() => navigator.clipboard.readText())
+    ok(copied.startsWith('امتحانات تقنيات الأشعة والسونار') && copied.split('\n').length === 5, 'نص المشاركة')
+
+    // الرجوع إلى الرئيسية: الجدول لم يعد جديداً
+    await page.click('[aria-label="رجوع"]')
+    await page.waitForSelector('[data-news=exam]')
+    await hasNot('[data-news]', /جدول جديد/, 'قُرئ الجدول')
+    ok((await page.locator('[data-gold]').count()) === 0, 'تنطفئ البوابة')
+    ok((await dots()).includes('الرئيسية'), 'بقيت إعلانات لم تُفتح')
+  },
+
+  async 'الإعلان: قائمته، وموعده ونصه ورابطه، والرجوع، والرابط المباشر'({ page, ok, signIn, has, hasNot, shot }) {
+    await signIn('9999999')
+    await has('[data-block=announcements]', 'استلام هويات الطلبة', 'مهم', 'ندوة الوقاية من الإشعاع في المختبرات', 'القاعة الكبرى')
+    await page.click('[data-row=ann-demo-cards] button')
+    await page.waitForSelector('[data-ann=demo-cards]')
+    await has('[data-ann]', 'إعلان مهم', 'استلام هويات الطلبة', 'الكلية')
+    ok((await page.$$eval('.prose ul li', (x) => x.map((e) => e.innerText.replace(/\u00a0/g, ' ')))).join('|') === 'الهوية القديمة|صورة شخصية حديثة عدد 2', 'قائمة من النص العادي')
+    ok((await page.getAttribute('.prose a', 'href')) === 'tel:07700000000', 'رقم الهاتف يُضغط')
+    const link = page.locator('a.btn')
+    ok((await link.getAttribute('href')) === 'https://example.com/id-card' && (await link.getAttribute('rel')) === 'noreferrer' && (await link.innerText()).includes('example.com'), 'الرابط واسم موقعه')
+    ok((await page.locator('[data-row=calendar]').count()) === 0, 'لا تقويم لإعلان بلا موعد')
+    await shot('32-announcement')
+    // زر الهاتف كزر الرجوع
+    await page.goBack()
+    await page.waitForSelector('[data-news]')
+    await page.click('[data-row=ann-demo-talk] button')
+    await has('[data-ann]', 'بعد 6 أيام', '10:00 صباحاً', 'القاعة الكبرى', 'قسم تقنيات الأشعة والسونار')
+    await shot('33-event')
+    const [file] = await Promise.all([page.waitForEvent('download'), page.click('[data-row=calendar] button')])
+    ok(fs.readFileSync(await file.path(), 'utf8').includes('LOCATION:القاعة الكبرى'), 'موعد واحد في التقويم')
+    await page.click('[aria-label="رجوع"]')
+    await page.waitForSelector('[data-news]')
+    // كل الإعلانات، ومنها الجدول الذي يعرض القوس امتحانه
+    await page.evaluate(() => (location.hash = '#/news'))
+    await page.waitForSelector('[data-news-list]')
+    await has('main', 'جدول امتحانات الفصل الأول', 'استلام وثائق النجاح', 'إعلان واحد لم يُقرأ')
+    await page.click('[data-row=ann-demo-exams] button')
+    await page.waitForSelector('[data-exams]')
+    // رابط مباشر إلى إعلان، وإلى إعلان انتهى
+    await page.goto('about:blank')
+    await page.goto(`${BASE}#/news/demo-forms`)
+    await has('[data-ann=demo-forms]', 'استلام وثائق النجاح')
+    await page.click('[aria-label="رجوع"]')
+    await page.waitForSelector('[data-news]')
+    await page.evaluate(() => (location.hash = '#/news/gone'))
+    await has('main', 'الإعلان غير متاح')
+    await hasNot('main', /undefined|null/, 'لا قيمة فارغة')
   },
 
   async 'الشريط السفلي يقود إلى النتيجة الجديدة، والحالات الأخرى بالهيكل نفسه'({ page, ok, signIn, has, visible, tab, shot }) {
