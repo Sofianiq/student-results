@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { demoData } from './demo'
 import { NOUN, counted, firstName, fmtWhen, formatCode, itemKey, keepNumber, latinDigits, timeAgo, yearLabel } from './format'
-import { appealKey, appealSubjects, courseworkComplete, courseworkSummary, latestPublished, latestResult, openAppealFor, parseLoginHash, recordedText, seenOnFirstVisit, unseenAnswers, verifyUrl } from './logic'
+import { appealKey, appealSubjects, courseworkComplete, courseworkSummary, latestPublished, latestResult, noticeOf, openAppealFor, parseLoginHash, recordedText, seenOnFirstVisit, unseenAnswers, verifyUrl } from './logic'
 import type { Appeal } from './types'
 
 /** المسافة التي لا ينكسر السطر عندها تُقارن مسافةً عادية */
@@ -21,6 +21,16 @@ describe('portal logic', () => {
     expect(plain(recordedText(cw(0, 9)))).toBe('لم يُرصد سعي أي مادة بعد')
     expect([cw(8, 9), cw(0, 9), cw(0, 0)].map(courseworkComplete)).toEqual([false, false, false])
     expect(courseworkComplete(cw(9, 9))).toBe(true)
+  })
+
+  it('ما يفتحه إشعار النشر ورد اللجنة: السجل والفصل كما أرسلتهما قاعدة البيانات', () => {
+    const id = '0f8c1c2e-1d2f-4a7b-9c55-2b6d1f0a9e11'
+    expect(noticeOf(`results-0-${id}`)).toEqual({ kind: 'results', term: 0, record: id })
+    expect(noticeOf(`results-1-${id}`)).toEqual({ kind: 'results', term: 1, record: id })
+    expect(noticeOf(`coursework-2-1a2b3c4d-${id}`)).toEqual({ kind: 'coursework', term: 2, record: id })
+    expect(noticeOf(`appeals-${id}`)).toEqual({ kind: 'appeals' })
+    // معرّف إعلان عادي، أو رابط ناقص
+    for (const x of [id, 'demo-exams', 'results-1', `results-3-${id}`, `coursework-0-1a2b3c4d-${id}`, `coursework-1-${id}`]) expect(noticeOf(x)).toBeNull()
   })
 
   it('آخر نتيجة منشورة في أي عام: غير المفتوحة أولاً ثم العام الأحدث', () => {

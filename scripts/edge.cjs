@@ -344,6 +344,72 @@ const cases = {
     await has('[data-block=exams]', 'باطنية', 'أُجّل إلى إشعار آخر')
     ok((await page.locator('[data-gold]').count()) === 0, 'تنطفئ بعد الاطلاع')
   },
+  async 'لمس إشعار النشر أو الرد: يفتح ما نُشر نفسه، والرجوع إلى الرئيسية'({ page, enter, has, net, ok }) {
+    const d = DB.notified
+    const [now, prev] = d.records
+    const id = now.student_id
+    const open = (hash) => page.evaluate((h) => (location.hash = h), hash)
+    await enter(d, keys(d))
+    // النتيجة والسعي والطلب، والتطبيق مفتوح
+    await open(`#/news/results-1-${id}`)
+    await page.waitForSelector('[data-answer=pass]')
+    await has('.bar', '2026 – 2027')
+    ok((await page.evaluate(() => location.hash)) === '#/results', 'صفحة النتائج')
+    await page.goBack()
+    await page.waitForSelector('[data-news]')
+    ok((await page.evaluate(() => location.hash)) === '#/home', 'زر الهاتف يعود إلى الرئيسية، لا إلى الإشعار')
+    await open(`#/news/results-0-${prev.student_id}`)
+    await page.waitForSelector('[data-answer=pass]')
+    await has('.bar', '2025 – 2026')
+    await open(`#/news/coursework-1-1a2b3c4d-${id}`)
+    await has('[data-coursework]', 'رُصدت 2 من 5 مواد')
+    await open('#/news/appeals-c0ffee00-1111-4222-8333-444455556666')
+    await page.waitForSelector(`${NAV} button[aria-current]:has-text("حسابي")`)
+    await has('main', 'مادة تجريبية 1', 'رُوجع السعي وعُدّل.')
+    // التطبيق مغلق، ونسخته المحفوظة قبل النشر: يجلب الجديد ثم يفتحه
+    const before = { ...d, records: [{ ...now, items: [] }, prev] }
+    await page.evaluate((x) => localStorage.setItem('portal.data', JSON.stringify(x)), before)
+    let late
+    net.reply = (r) => new Promise((go) => (late = () => go(r.fulfill({ json: { ok: true, data: d } }))))
+    await page.goto('about:blank')
+    await page.goto(`${BASE}#/news/results-1-${id}`)
+    await has('main', 'جارٍ التحميل')
+    await page.waitForFunction(() => location.hash.startsWith('#/news/results-1-'))
+    while (!late) await page.waitForTimeout(20)
+    late()
+    await page.waitForSelector('[data-answer=pass]')
+    await has('.bar', '2026 – 2027')
+    // سُحب النشر قبل أن يفتحه، أو لا اتصال: أقرب شاشة، ولا انتظار بلا نهاية
+    net.reply = (r) => r.fulfill({ json: { ok: true, data: before } })
+    await page.evaluate((x) => localStorage.setItem('portal.data', JSON.stringify(x)), before)
+    await page.goto('about:blank')
+    await page.goto(`${BASE}#/news/coursework-2-1a2b3c4d-${id}`)
+    await page.waitForFunction(() => location.hash === '#/coursework')
+    net.reply = null
+    net.down = true
+    await open(`#/news/results-0-${id}`)
+    await page.waitForFunction(() => location.hash === '#/results')
+    await page.waitForSelector(NAV)
+    net.down = false
+    // غير مسجل: يدخل أولاً ثم يُفتح
+    await page.evaluate(() => localStorage.clear())
+    await page.goto('about:blank')
+    await page.goto(`${BASE}#/news/results-1-${id}`)
+    await page.waitForSelector('.field')
+  },
+  async 'محمل بمادتين في سطر واحد بعيد الموعد: مرة واحدة تحت امتحاناته، ويختفي بعد انتهائه'({ page, enter, has, ok, net }) {
+    const d = DB.carried
+    await enter(d, keys(d))
+    await has('[data-block=carried]', 'المادة المحملة', 'حاسوب', 'بعد 9 أيام', 'قاعة 7', 'مادة محملة من المرحلة الثانية')
+    ok((await page.locator('[data-block=carried] [data-exam]').count()) === 1 && (await page.locator('[data-block=carried] li').count()) === 1, 'السطر مرة واحدة')
+    ok(!/محملة/.test(await page.innerText('[data-block=exams]')), 'وما فوقها امتحانات صفه')
+    // انتهى امتحانها: لا يبقى في الرئيسية ما لا فعل له
+    const [a] = d.announcements
+    net.reply = (r) => r.fulfill({ json: { ok: true, data: { ...d, announcements: [{ ...a, schedule: a.schedule.map((s) => (s.rows.some((x) => x.carried) ? { ...s, d: day(-1) } : s)) }] } } })
+    await page.reload()
+    await page.waitForFunction(() => !document.querySelector('[data-block=carried]'))
+    await page.waitForSelector('[data-news=exam]')
+  },
   async 'قاعدة بيانات أقدم: الإعلانات تعمل كما كانت، بلا طلب لا تعرفه'({ page, enter, has, net, ok }) {
     net.old = true
     const old = { ...DB.exams, announcements: [{ id: 'o1', title: 'إعلان قديم', body: 'نص الإعلان', level: 'info', pinned: false, created_at: new Date().toISOString(), created_by_name: null, department: null }] }

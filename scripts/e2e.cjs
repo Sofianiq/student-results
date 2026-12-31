@@ -216,6 +216,54 @@ const scenarios = {
     ok((await dots()).includes('الرئيسية'), 'بقيت إعلانات لم تُفتح')
   },
 
+  async 'المادة المحملة: في الرئيسية باسمها وموعدها، وما لم يذكره الجدول باسمه معه امتحانات مرحلته'({ page, ctx, ok, signIn, has, hasNot, tab, shot }) {
+    const DAYS = ['الأحد', 'الاثنين', 'الثلاثاء', 'الأربعاء', 'الخميس', 'الجمعة', 'السبت']
+    const day = (n) => new Date(Date.parse(`${new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Baghdad' }).format()}T00:00:00Z`) + n * 864e5)
+    await signIn('2020202')
+    // امتحانها بين امتحانات صفه بترتيب موعده، ومعه أنه لمادة محملة ومن أي مرحلة
+    await has('[data-news=exam]', 'امتحان الغد', 'الفيزياء الشعاعية')
+    const rows = await page.$$eval('[data-block=exams] [data-exam]', (x) => x.map((e) => e.innerText.replace(/\u2060/g, '').replace(/\u00a0/g, ' ')))
+    ok(/الكيمياء العامة/.test(rows[0]) && /مادة محملة من المرحلة الأولى/.test(rows[0]) && /قاعة 1/.test(rows[0]) && /بعد غد/.test(rows[0]), `أول ما بعد الغد: ${rows[0]}`)
+    ok(!rows.slice(1).some((r) => /محملة/.test(r)), 'امتحانات مرحلته بلا علامة')
+    // الثانية لم يذكرها الجدول باسمها: لا موعد يُخمَّن
+    await has('[data-block=carried]', 'المادة المحملة', 'فيزياء الذرة', 'مادة محملة من المرحلة الأولى، الفصل الثاني', 'لم يُنشر موعد امتحان باسمها')
+    await hasNot('[data-row=carried]', /الكيمياء/, 'لا يتكرر ما ظهر موعده')
+    // ومعها امتحانات مرحلتها بأيامها: قد يكتبها الجدول باسم آخر. وما انتهى لا يُذكر
+    const lines = await page.$$eval('[data-row=lines-1] .row-tight', (x) => x.map((e) => e.innerText.replace(/[\u2060\u2066-\u2069]/g, '').replace(/\s+/g, ' ').trim()))
+    const short = (n) => `${DAYS[day(n).getUTCDay()]} ${day(n).getUTCDate()}/${day(n).getUTCMonth() + 1}`
+    ok(lines.join('|') === [`الفيزياء العامة ${short(1)}`, `الكيمياء العامة ${short(2)}`, `تشريح الهيكل العظمي ${short(3)}`].join('|'), `امتحانات مرحلتها: ${lines.join('|')}`)
+    ok(await page.evaluate(() => document.querySelector('[data-block=carried]').getBoundingClientRect().top < document.querySelector('[data-block=year]').getBoundingClientRect().top), 'قبل وضع العام')
+    await shot('34-home-carried')
+    await page.click('[data-row=lines-1] button')
+    await page.waitForSelector('[data-exams="5"]')
+    ok(await page.evaluate(() => { const r = document.querySelector('[data-row=stage-1]').getBoundingClientRect(); return r.top >= 0 && r.top < innerHeight }), 'امتحانات مرحلتها أمامه')
+    ok((await page.getAttribute('[data-row=stage-1] button', 'aria-expanded')) === 'true', 'ومفتوحة')
+    await has('[data-row=stage-1]', 'الفيزياء العامة', 'تشريح الهيكل العظمي')
+    await has('[data-block=carried]', 'فيزياء الذرة', 'تُراجع امتحانات مرحلتها أدناه')
+    await has('[data-block=mine]', 'الكيمياء العامة', 'مادة محملة من المرحلة الأولى')
+    await shot('35-exams-carried')
+    // التقويم والمشاركة يميزانها
+    const [file] = await Promise.all([page.waitForEvent('download'), page.click('[data-row=calendar] button')])
+    const ics = fs.readFileSync(await file.path(), 'utf8').replace(/\r\n /g, '').replace(/\u00a0/g, ' ')
+    ok((ics.match(/BEGIN:VEVENT/g) || []).length === 5 && /SUMMARY:امتحان الكيمياء العامة/.test(ics) && /مادة محملة من المرحلة الأولى/.test(ics), 'في التقويم')
+    await ctx.grantPermissions(['clipboard-read', 'clipboard-write'])
+    await page.evaluate(() => Object.defineProperty(navigator, 'share', { value: undefined, configurable: true }))
+    await page.click('[data-row=share] button')
+    await page.waitForSelector('.toast:has-text("نُسخ النص")')
+    ok((await page.evaluate(() => navigator.clipboard.readText())).replace(/\u00a0/g, ' ').includes('الكيمياء العامة (محملة من المرحلة الأولى) (قاعة 1)'), 'في النص المشارك')
+    // الرجوع إلى حيث كان
+    await page.click('[aria-label="رجوع"]')
+    await page.waitForSelector('[data-news]')
+
+    // لا جدول بعد: الاسم وحده، ولا شيء يُضغط. ومن لا يحمل مادة لا يرى شيئاً
+    await signIn('6666666')
+    await has('[data-block=carried]', 'المواد المحملة', 'الكيمياء العامة', 'فيزياء الذرة', 'لم يُنشر موعد امتحان باسمها بعد')
+    ok((await page.locator('[data-row=carried]').count()) === 2 && (await page.locator('[data-block=carried] button').count()) === 0, 'مادتان بلا زر')
+    await signIn('9999999')
+    ok((await page.locator('[data-block=carried]').count()) === 0 && !/محملة/.test(await page.innerText('main')), 'لا محملة')
+    await tab('النتائج')
+  },
+
   async 'الإعلان: قائمته، وموعده ونصه ورابطه، والرجوع، والرابط المباشر'({ page, ok, signIn, has, hasNot, shot }) {
     await signIn('9999999')
     await has('[data-block=announcements]', 'استلام هويات الطلبة', 'مهم', 'ندوة الوقاية من الإشعاع في المختبرات', 'القاعة الكبرى')
@@ -251,7 +299,7 @@ const scenarios = {
     await page.click('[aria-label="رجوع"]')
     await page.waitForSelector('[data-news]')
     await page.evaluate(() => (location.hash = '#/news/gone'))
-    await has('main', 'الإعلان غير متاح')
+    await page.waitForSelector('text=الإعلان غير متاح')
     await hasNot('main', /undefined|null/, 'لا قيمة فارغة')
   },
 

@@ -1,17 +1,20 @@
 import { ChevronDown } from 'lucide-react'
 import { useEffect, useState } from 'react'
-import { Body, ExamItem, Facts, KeepRows, LinkRow } from '../components/Announce'
+import { Body, CarriedRow, ExamItem, Facts, KeepRows, LinkRow } from '../components/Announce'
 import { Frame } from '../components/Frame'
 import { Arch } from '../components/Gate'
 import { Block, Row } from '../components/ui'
-import { bodyBlocks, collegeNow, examKey, examsOf, examsText, isPast, postponed, upcoming, type Exam } from '../lib/announce'
+import { bodyBlocks, carriedOf, carriedText, collegeNow, examKey, examsOf, examsText, isPast, postponed, upcoming, type Exam } from '../lib/announce'
 import { NOUN, counted, stageLabel } from '../lib/format'
 import type { Announcement, PortalData } from '../lib/types'
 import { examNews } from '../lib/view'
 import { BackButton } from './Announcements'
 
-/** جدول الطالب من كل ما نُشر: امتحانه القادم في القوس، ثم امتحانات مرحلته، ثم التعليمات، ثم بقية مراحل قسمه */
-export function Exams({ data, onRead, onBack }: { data: PortalData; onRead: (a: Announcement) => void; onBack: () => void }) {
+/**
+ * جدول الطالب من كل ما نُشر: امتحانه القادم في القوس، ثم امتحانات مرحلته ومعها امتحان المادة المحملة، ثم التعليمات، ثم بقية مراحل قسمه.
+ * stage: مرحلة تُفتح امتحاناتها، لمن جاء من مادة محملة لم يذكرها الجدول باسمها
+ */
+export function Exams({ data, stage, onRead, onBack }: { data: PortalData; stage?: number; onRead: (a: Announcement) => void; onBack: () => void }) {
   const rec = data.records[0]
   const { mine, others, anns } = examsOf(data)
   const now = collegeNow()
@@ -22,6 +25,10 @@ export function Exams({ data, onRead, onBack }: { data: PortalData; onRead: (a: 
   useEffect(() => data.announcements.filter((a) => a.kind === 'exams').forEach(onRead), [data.announcements, onRead])
   const n = next && examNews(next, now.d)
   const notes = anns.filter((a) => a.body.trim() || a.link_url)
+  const loads = carriedOf(data, now).filter((c) => !c.exam)
+  useEffect(() => {
+    if (stage) document.querySelector(`[data-row="stage-${stage}"]`)?.scrollIntoView({ block: 'center' })
+  }, [stage])
   return (
     <Frame
       bar={
@@ -57,6 +64,16 @@ export function Exams({ data, onRead, onBack }: { data: PortalData; onRead: (a: 
         </Block>
       )}
 
+      {loads.length > 0 && (
+        <Block title={loads.length > 1 ? 'المواد المحملة' : 'المادة المحملة'} data-block="carried">
+          <ul className="rows">
+            {loads.map((c) => (
+              <CarriedRow key={`${c.stage}|${c.term}|${c.name}`} c={c} below />
+            ))}
+          </ul>
+        </Block>
+      )}
+
       {notes.map((a) => {
         // عنوان النص نفسه عنوان القسم، فلا يتكرر «تعليمات» فوق «تعليمات القاعة»
         const blocks = bodyBlocks(a.body)
@@ -76,7 +93,7 @@ export function Exams({ data, onRead, onBack }: { data: PortalData; onRead: (a: 
       {mine.length > 0 && (
         <div className="px-4 pt-6">
           <KeepRows
-            calendar={left.map((e) => ({ ...e, title: `امتحان ${e.name}`, note: `${rec.department}، ${stageLabel(rec.stage)}` }))}
+            calendar={left.map((e) => ({ ...e, title: `امتحان ${e.name}`, note: `${rec.department}، ${e.carried ? carriedText(e.carried) : stageLabel(rec.stage)}` }))}
             file="exams"
             share={{ title: 'جدول الامتحانات', text: examsText(left.length || off.length ? [...left, ...off] : mine, rec) }}
           />
@@ -88,7 +105,7 @@ export function Exams({ data, onRead, onBack }: { data: PortalData; onRead: (a: 
           <p className="pb-3 text-muted">من كان محملاً بمادة من مرحلة سابقة يجد امتحانها هنا.</p>
           <ul className="rows">
             {others.map((s) => (
-              <Fold key={s.stage} name={`stage-${s.stage}`} title={stageLabel(s.stage)} exams={s.exams} now={now} />
+              <Fold key={s.stage} name={`stage-${s.stage}`} title={stageLabel(s.stage)} exams={s.exams} now={now} open={s.stage === stage || loads.some((c) => c.stage === s.stage)} />
             ))}
           </ul>
         </Block>

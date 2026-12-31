@@ -1,5 +1,5 @@
 // ما تقوله الشاشات وبأي ترتيب، من البيانات كما نشرتها اللجنة. صياغة وترتيب فقط: لا احتساب ولا حكم على النتيجة هنا.
-import { clock, collegeNow, eventOf, examsOf, factsOf, nextExam, postponed, relDay, upcoming, whenText, type Exam, type Fact } from './announce'
+import { carriedText, clock, collegeNow, eventOf, examsOf, factsOf, nextExam, postponed, relDay, upcoming, whenText, type Exam, type Fact } from './announce'
 import { NOUN, annKey, counted, fmtDate, fmtNum, fmtWhen, itemKey, stageLabel, yearLabel } from './format'
 import { APPEAL_STATUS_TEXT, courseworkComplete, courseworkSummary, isPassing, latestPublished, recordedText, unseenAnswers, type LatestPublished } from './logic'
 import type { Announcement, Appeal, CourseworkSnapshot, Item, PortalData, ResultRow, ResultSnapshot, Scope, StudentRecord, Term } from './types'
@@ -87,11 +87,12 @@ const annNews = (a: Announcement, today: string): News => {
 }
 /** «امتحان اليوم» أو «امتحان الغد» يغنيان عن تكرار الموعد تحتهما */
 export function examNews(e: Exam, today: string, fresh: 'new' | 'edited' | null = null): News {
-  if (e.off) return { kind: 'exam', eyebrow: 'أُجّل إلى إشعار آخر', headline: e.name, meta: `كان ${whenText(e)}. يُعلن الموعد الجديد هنا`, exam: e, fresh, action: 'جدول الامتحانات' }
+  const load = e.carried ? carriedText(e.carried) : null
+  if (e.off) return { kind: 'exam', eyebrow: 'أُجّل إلى إشعار آخر', headline: e.name, meta: `${load ? `${load}. ` : ''}كان ${whenText(e)}. يُعلن الموعد الجديد هنا`, exam: e, fresh, action: 'جدول الامتحانات' }
   const rel = relDay(e.d, today)
   const near = rel === 'اليوم' ? 'امتحان اليوم' : rel === 'غداً' ? 'امتحان الغد' : null
   const facts = factsOf(e, today)
-  return { kind: 'exam', eyebrow: near ?? 'الامتحان القادم', headline: e.name, meta: null, facts: near ? facts.slice(1) : facts, warn: e.was ? `تغيّر الموعد: كان ${whenText(e.was)}` : null, exam: e, fresh, action: 'جدول الامتحانات' }
+  return { kind: 'exam', eyebrow: near ?? 'الامتحان القادم', headline: e.name, meta: load, facts: near ? facts.slice(1) : facts, warn: e.was ? `تغيّر الموعد: كان ${whenText(e.was)}` : null, exam: e, fresh, action: 'جدول الامتحانات' }
 }
 
 /** الإعلانات تحت الرئيسية: كلها إلا جدولاً يُعرض امتحان الطالب منه فوقها */

@@ -1,7 +1,7 @@
 // الإعلانات والمواعيد وجدول الامتحانات كما نشرتها اللجنة: ما يخص الطالب منها، ومتى. دوال خالصة، ولا يُستنتج ما لم يُنشر.
 // التاريخ والوقت نص بتوقيت الكلية، فلا يغيّرهما توقيت الهاتف.
 import { NOUN, counted, stageLabel } from './format'
-import type { Announcement, PortalData, Session, When } from './types'
+import type { Announcement, Carried, PortalData, Session, When } from './types'
 
 const NB = '\u00a0'
 const MONTHS = ['كانون الثاني', 'شباط', 'آذار', 'نيسان', 'أيار', 'حزيران', 'تموز', 'آب', 'أيلول', 'تشرين الأول', 'تشرين الثاني', 'كانون الأول']
@@ -54,6 +54,9 @@ export interface Exam extends When {
   off: boolean
   /** الإعلان الذي ورد فيه */
   ann: Announcement
+  /** امتحان مادة محملة: المرحلة التي هي منها، والمواد المقصودة في السطر */
+  carried: number | null
+  subjects: string[]
 }
 export interface StageExams {
   stage: number
@@ -61,32 +64,55 @@ export interface StageExams {
 }
 
 /**
- * امتحانات الطالب من كل جدول منشور: مرحلته ودراسته في سجله الحالي. وامتحانات بقية مراحل قسمه على حدة،
- * فمن كان محملاً بمادة يجد امتحانها فيها.
+ * امتحانات الطالب من كل جدول منشور: مرحلته ودراسته في سجله الحالي، ومعها امتحان المادة المحملة الذي يذكرها الجدول باسمها.
+ * وامتحانات بقية مراحل قسمه على حدة.
  */
 export function examsOf(data: PortalData): { mine: Exam[]; others: StageExams[]; anns: Announcement[] } {
   const rec = data.records[0]
   const anns = data.announcements.filter((a) => a.kind === 'exams' && a.schedule?.length)
   const all = new Map<number, Map<string, Exam>>()
+  const loads = new Map<string, Exam>()
   for (const ann of anns)
     for (const s of ann.schedule!) {
       if (s.shift && s.shift !== rec?.shift) continue
       for (const r of s.rows ?? []) {
         const of = all.get(r.stage) ?? new Map<string, Exam>()
         all.set(r.stage, of)
-        const key = examKey({ d: s.d, t: s.t, name: r.name })
-        if (!of.has(key)) of.set(key, { d: s.d, t: s.t ?? null, name: r.name, place: r.place ?? s.place ?? null, was: r.was ?? null, off: !!s.off, ann })
+        const e: Exam = { d: s.d, t: s.t ?? null, name: r.name, place: r.place ?? s.place ?? null, was: r.was ?? null, off: !!s.off, ann, carried: null, subjects: [] }
+        if (!of.has(examKey(e))) of.set(examKey(e), e)
+        if (!r.carried?.length || r.stage === rec?.stage) continue
+        const load = { ...e, carried: r.stage, subjects: r.carried }
+        if (!loads.has(examKey(load))) loads.set(examKey(load), load)
       }
     }
-  const list = (stage: number) => [...(all.get(stage)?.values() ?? [])].sort((a, b) => a.d.localeCompare(b.d) || (a.t ?? '').localeCompare(b.t ?? ''))
+  const order = (l: Exam[]) => l.sort((a, b) => a.d.localeCompare(b.d) || (a.t ?? '').localeCompare(b.t ?? ''))
+  const list = (stage: number) => order([...(all.get(stage)?.values() ?? [])])
   const active = rec?.status === 'active'
-  return { mine: active ? list(rec.stage) : [], others: [...all.keys()].filter((s) => !active || s !== rec.stage).sort((a, b) => a - b).map((stage) => ({ stage, exams: list(stage) })), anns }
+  return { mine: active ? order([...list(rec.stage), ...loads.values()]) : [], others: [...all.keys()].filter((s) => !active || s !== rec.stage).sort((a, b) => a - b).map((stage) => ({ stage, exams: list(stage) })), anns }
 }
 export const upcoming = (exams: Exam[], now: { d: string; t: string }) => exams.filter((e) => !e.off && !isPast(e, now))
 /** يعرف الامتحان في قائمتين */
-export const examKey = (e: Pick<Exam, 'd' | 't' | 'name'>) => `${e.d}|${e.t ?? ''}|${e.name}`
+export const examKey = (e: Pick<Exam, 'd' | 't' | 'name' | 'carried'>) => `${e.d}|${e.t ?? ''}|${e.name}|${e.carried ?? ''}`
 export const postponed = (exams: Exam[]) => exams.filter((e) => e.off)
 export const nextExam = (exams: Exam[], now: { d: string; t: string }): Exam | undefined => upcoming(exams, now)[0]
+
+export interface CarriedSubject extends Carried {
+  /** امتحانها إن ذكرها الجدول باسمها: القادم، وإلا فالمؤجل، وإلا فآخر ما كان */
+  exam: Exam | null
+  /** امتحانات مرحلتها التي لم تنتهِ في ما نُشر: قد تكون مادته بينها باسم آخر، كأن يكتب الجدول «الأدوية» وهي «الدوائيات 1» */
+  rest: Exam[]
+}
+/** المواد المحملة وامتحاناتها. ما لم يذكره الجدول باسمه لا يُخمَّن موعده */
+export function carriedOf(data: PortalData, now = collegeNow()): CarriedSubject[] {
+  if (!data.carried?.length) return []
+  const { mine, others } = examsOf(data)
+  return data.carried.map((c) => {
+    const own = mine.filter((e) => e.carried === c.stage && e.subjects.includes(c.name))
+    const rest = others.find((s) => s.stage === c.stage)?.exams ?? []
+    return { ...c, exam: upcoming(own, now)[0] ?? postponed(own)[0] ?? own.at(-1) ?? null, rest: [...upcoming(rest, now), ...postponed(rest)] }
+  })
+}
+export const carriedText = (stage: number) => `مادة محملة من ${stageLabel(stage)}`
 
 /** ما يُكتب تحت المادة أو العنوان: التسمية ثم القيمة */
 export type Fact = [label: string, value: string]
@@ -203,4 +229,4 @@ export function shareText(a: Announcement): string {
 }
 /** جدول الطالب نصاً لمشاركته */
 export const examsText = (exams: Exam[], rec: { department: string; stage: number }) =>
-  [`امتحانات ${rec.department}، ${stageLabel(rec.stage)}`, ...exams.map((e) => `• ${lineOf(e)}: ${e.name}${e.off ? '، أُجّل إلى إشعار آخر' : e.place ? ` (${e.place})` : ''}`)].join('\n')
+  [`امتحانات ${rec.department}، ${stageLabel(rec.stage)}`, ...exams.map((e) => `• ${lineOf(e)}: ${e.name}${e.carried ? ` (محملة من ${stageLabel(e.carried)})` : ''}${e.off ? '، أُجّل إلى إشعار آخر' : e.place ? ` (${e.place})` : ''}`)].join('\n')

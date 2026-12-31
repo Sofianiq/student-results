@@ -1,6 +1,6 @@
 // قواعد البيانات المعروضة (دوال خالصة): ملخص السعي، آخر نتيجة منشورة، رابط التحقق، الدخول برمز QR، طلبات إعادة النظر
 import { NOUN, annKey, counted, itemKey } from './format'
-import type { Appeal, AppealKind, CourseworkSnapshot, Item, PortalData, Scope, StudentRecord } from './types'
+import type { Appeal, AppealKind, CourseworkSnapshot, Item, PortalData, Scope, StudentRecord, Term } from './types'
 
 export interface CourseworkSummary {
   count: number
@@ -44,6 +44,17 @@ export function parseLoginHash(hash: string): { login: string; code: string } | 
   const login = (q.get('u') ?? '').trim()
   if (!login) return null
   return { login, code: (q.get('c') ?? '').trim() }
+}
+
+export type Notice = { kind: 'results'; term: Scope; record: string } | { kind: 'coursework'; term: Term; record: string } | { kind: 'appeals' }
+const RECORD = '([0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12})'
+/** ما يفتحه إشعار النشر أو رد اللجنة، من معرّفه في الرابط: ‎#/news/results-1-السجل و‎#/news/coursework-1-النشر-السجل و‎#/news/appeals-الطلب */
+export function noticeOf(id: string): Notice | null {
+  if (/^appeals-/.test(id)) return { kind: 'appeals' }
+  const r = new RegExp(`^results-([012])-${RECORD}$`).exec(id)
+  if (r) return { kind: 'results', term: Number(r[1]) as Scope, record: r[2] }
+  const c = new RegExp(`^coursework-([12])-[0-9a-f]{8}-${RECORD}$`).exec(id)
+  return c && { kind: 'coursework', term: Number(c[1]) as Term, record: c[2] }
 }
 
 /** أحدث نتيجة منشورة في السجل: السنوية ثم الفصل الثاني ثم الأول */

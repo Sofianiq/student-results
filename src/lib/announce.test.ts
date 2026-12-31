@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { bodyBlocks, collegeNow, examsOf, icsOf, inlineParts, isPast, nextExam, postponed, relDay, setClock, shareText, timeText, upcoming } from './announce'
+import { bodyBlocks, carriedOf, collegeNow, examKey, examsOf, examsText, icsOf, inlineParts, isPast, nextExam, postponed, relDay, setClock, shareText, timeText, upcoming } from './announce'
 import { annKey } from './format'
 import { seenOnFirstVisit } from './logic'
 import type { Announcement, PortalData, Session, StudentRecord } from './types'
@@ -67,6 +67,59 @@ describe('امتحانات الطالب من الجدول المنشور', () =>
     expect(collegeNow(new Date('2027-01-01T21:30:00Z'))).toEqual({ d: '2027-01-02', t: '00:30' })
     expect(['2027-01-01', '2027-01-02', '2027-01-03', '2027-01-04', '2027-01-08', '2027-01-14', '2027-01-15', '2026-12-31', '2026-12-20'].map((d) => plain(relDay(d, '2027-01-01')))).toEqual(['اليوم', 'غداً', 'بعد غد', 'بعد 3 أيام', 'بعد أسبوع', 'بعد 13 يوماً', '', 'أمس', ''])
     expect(['09:00', '12:30', '14:00', '15:05'].map((t) => plain(timeText(t)))).toEqual(['9:00 صباحاً', '12:30 ظهراً', '2:00 ظهراً', '3:05 مساءً'])
+  })
+})
+
+describe('امتحان المادة المحملة', () => {
+  // قاعدة البيانات تعلّم السطر الذي يذكر المادة باسمها ومرحلتها؛ والتطبيق لا يطابق الأسماء بنفسه
+  const schedule: Session[] = [
+    { d: '2027-01-02', t: '09:00', rows: [{ stage: 3, name: 'باطنية' }] },
+    { d: '2027-01-03', t: '09:00', rows: [{ stage: 2, name: 'اللغة العربية + جرائم حزب البعث', carried: ['جرائم حزب البعث'] }] },
+    { d: '2027-01-05', t: '09:00', rows: [{ stage: 3, name: 'جراحة' }, { stage: 2, name: 'أدوية' }] },
+  ]
+  const crimes = { name: 'جرائم حزب البعث', term: 1 as const, stage: 2, year: '2025-2026' }
+  const table = (o: Partial<Announcement> = {}) => ann('x', { kind: 'exams', schedule, ...o })
+  const at = (iso: string) => collegeNow(new Date(iso))
+
+  it('بين امتحانات صفه بترتيب موعده، ومعه مرحلته، وبقية مرحلتها على حدة', () => {
+    const e = examsOf(data([table()], { carried: [crimes] }))
+    expect(e.mine.map((x) => [x.name, x.carried])).toEqual([['باطنية', null], ['اللغة العربية + جرائم حزب البعث', 2], ['جراحة', null]])
+    expect(e.others.map((s) => [s.stage, s.exams.length])).toEqual([[2, 2]])
+    // المؤجلة دراسته لا امتحان له، ولا في مادة محملة
+    expect(examsOf(data([table()], { carried: [crimes], records: [rec({ status: 'postponed' })] })).mine).toEqual([])
+  })
+
+  it('هو القادم في القوس إن كان أقرب، ويُقال إنه لمادة محملة ومن أي مرحلة', () => {
+    const d = data([table()], { carried: [crimes] })
+    const seen = new Set(['ann:x'])
+    const n = newsOf(d, seen, freshOf(d, seen), new Date('2027-01-02T10:00:00Z'))
+    expect(n).toMatchObject({ kind: 'exam', eyebrow: 'امتحان الغد', headline: 'اللغة العربية + جرائم حزب البعث' })
+    expect(plain(n.meta)).toBe('مادة محملة من المرحلة الثانية')
+    expect(newsOf(d, seen, freshOf(d, seen), new Date('2027-01-03T10:00:00Z'))).toMatchObject({ headline: 'جراحة', meta: null })
+  })
+
+  it('ما لم يذكره الجدول باسمه لا يُخمَّن موعده: يُعرض اسمه، ومعه امتحانات مرحلته', () => {
+    const anatomy = { name: 'التشريح 1', term: 1 as const, stage: 2, year: '2025-2026' }
+    const chemistry = { name: 'الكيمياء', term: 2 as const, stage: 1, year: '2024-2025' }
+    const d = data([table()], { carried: [chemistry, anatomy, crimes] })
+    expect(carriedOf(d, at('2027-01-02T07:00:00Z')).map((c) => [c.name, c.exam?.d ?? null, c.rest.map((e) => e.name)])).toEqual([['الكيمياء', null, []], ['التشريح 1', null, ['اللغة العربية + جرائم حزب البعث', 'أدوية']], ['جرائم حزب البعث', '2027-01-03', ['اللغة العربية + جرائم حزب البعث', 'أدوية']]])
+    // انتهت امتحانات مرحلتها كلها: لا يُحال إليها
+    expect(carriedOf(d, at('2027-01-09T07:00:00Z')).flatMap((c) => c.rest)).toEqual([])
+    // قاعدة بيانات أقدم لا ترسل المواد المحملة
+    expect(carriedOf(data([table()]), at('2027-01-02T07:00:00Z'))).toEqual([])
+  })
+
+  it('للمادة امتحانان في جدولين: القادم منهما، وإلا فآخرهما', () => {
+    const second = ann('y', { kind: 'exams', schedule: [{ d: '2027-02-10', t: '09:00', rows: [{ stage: 2, name: 'جرائم حزب البعث', carried: ['جرائم حزب البعث'] }] }] })
+    const d = data([table(), second], { carried: [crimes] })
+    expect(['2027-01-02T07:00:00Z', '2027-01-20T07:00:00Z', '2027-03-01T07:00:00Z'].map((x) => carriedOf(d, at(x))[0].exam?.d)).toEqual(['2027-01-03', '2027-02-10', '2027-02-10'])
+  })
+
+  it('مادة بالاسم نفسه في الموعد نفسه لصفه ولمرحلة سابقة: امتحانان، والنص المشارك يميزهما', () => {
+    const both = ann('z', { kind: 'exams', schedule: [{ d: '2027-01-04', t: '09:00', rows: [{ stage: 3, name: 'الحاسوب' }, { stage: 2, name: 'الحاسوب', carried: ['الحاسوب'] }] }] })
+    const { mine } = examsOf(data([both], { carried: [{ ...crimes, name: 'الحاسوب' }] }))
+    expect(new Set(mine.map(examKey)).size).toBe(2)
+    expect(plain(examsText(mine, rec())).split('\n').slice(1)).toEqual(['• الاثنين 4 كانون الثاني 2027، 9:00 صباحاً: الحاسوب', '• الاثنين 4 كانون الثاني 2027، 9:00 صباحاً: الحاسوب (محملة من المرحلة الثانية)'])
   })
 })
 

@@ -69,6 +69,16 @@ export interface ExamRow {
   place?: string | null
   /** موعده قبل أن يتغيّر */
   was?: When | null
+  /** مواد يحملها هذا الطالب يذكرها هذا السطر باسمها، من مرحلة سابقة (تعلّمها قاعدة البيانات) */
+  carried?: string[]
+}
+/** مادة محملة كما أُعلنت في نتيجته السنوية السابقة */
+export interface Carried {
+  name: string
+  term: Term
+  /** المرحلة التي حُمّلت فيها */
+  stage: number
+  year: string
 }
 /** امتحانات قسم الطالب في تاريخ ووقت واحد. وللموعد عنصر واحد بلا صفوف */
 export interface Session extends When {
@@ -133,6 +143,8 @@ export interface PortalData {
   exam_url: string | null
   records: StudentRecord[]
   announcements: Announcement[]
+  /** المواد المحملة التي لم يُعلن اجتيازها. غير موجودة قبل الإصدار 23 من قاعدة البيانات */
+  carried?: Carried[]
   /** باب طلبات إعادة النظر مفتوح من اللجنة الامتحانية */
   appeals_open?: boolean
   /** ملاحظة اللجنة حول طلبات إعادة النظر (المدة، الشروط) */
