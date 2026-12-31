@@ -51,20 +51,27 @@ const read = (key: string | null | undefined) =>
 const b64 = (b: ArrayBuffer | null) => btoa(String.fromCharCode(...new Uint8Array(b ?? []))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '')
 const FAILED = 'تعذر تفعيل الإشعارات. تحقق من اتصال الإنترنت ثم أعد المحاولة.'
 
+/** لا ينتظر بلا نهاية: في التصفح الخاص قد لا يُسجَّل عامل الخدمة */
+const ready = () => Promise.race([navigator.serviceWorker.ready, new Promise<never>((_, no) => setTimeout(() => no(new Error('sw')), 10_000))])
+
 async function subscribe(token: string, key: string): Promise<string | null> {
   if (isDemo) {
     put(SAVED, 'demo')
     return null
   }
-  const reg = await navigator.serviceWorker.ready
+  const reg = await ready()
   let sub = await reg.pushManager.getSubscription()
   // اشتراك قديم بمفتاح آخر لا تصله إشعارات هذا النظام
-  if (sub && b64(sub.options.applicationServerKey) !== key) {
+  const old = sub?.options?.applicationServerKey
+  if (sub && old && b64(old) !== key) {
     await sub.unsubscribe()
     sub = null
   }
-  sub ??= await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: key })
-  const mark = `${token.slice(-8)}|${sub.endpoint}`
+  const make = () => reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: key })
+  // خدمة الإشعارات قد ترفض أول طلب بعد الموافقة
+  sub ??= await make().catch(make)
+  // يتجدد كل أسبوع، فيعود الهاتف إلى القائمة إن سقط منها
+  const mark = `${token.slice(-8)}|${Math.floor(Date.now() / 6048e5)}|${sub.endpoint}`
   if (get(SAVED) === mark) return null
   const r = await api.pushSave(token, { endpoint: sub.endpoint, p256dh: b64(sub.getKey('p256dh')), auth: b64(sub.getKey('auth')) })
   if (!r.ok) return r.error
