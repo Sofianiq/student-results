@@ -14,6 +14,7 @@ export const NOUN = {
   subject: ['مادة واحدة', 'مادتان', 'مواد', 'مادة'],
   /** بعد «من» و«في» */
   ofSubjects: ['مادة واحدة', 'مادتين', 'مواد', 'مادة'],
+  exam: ['امتحان واحد', 'امتحانان', 'امتحانات', 'امتحاناً'],
   request: ['طلب واحد', 'طلبين', 'طلبات', 'طلباً'],
   minute: ['دقيقة', 'دقيقتين', 'دقائق', 'دقيقة'],
   hour: ['ساعة', 'ساعتين', 'ساعات', 'ساعة'],
@@ -75,5 +76,8 @@ export const formatCode = (code: string) => code.replace(/(.{4})(?=.)/g, '$1-')
 /** مفتاح فريد لعنصر منشور (لمعرفة الجديد الذي لم يره الطالب بعد) */
 export const itemKey = (r: StudentRecord, it: { term: number; kind: string; published_at: string }) => `${r.student_id}|${it.kind}|${it.term}|${it.published_at}`
 
-/** مفتاح الإعلان في قائمة ما رآه الطالب */
-export const annKey = (a: { id: string }) => `ann:${a.id}`
+/** رسالة اللجنة في الرئيسية: نص جديد رسالة جديدة */
+export const noticeKey = (text: string) => `notice:${[...text].reduce((h, c) => (Math.imul(h, 31) + c.codePointAt(0)!) >>> 0, 7).toString(36)}`
+
+/** مفتاح الإعلان في قائمة ما رآه الطالب: النسخة المعدّلة التي نُبّه إليها إعلان جديد */
+export const annKey = (a: { id: string; revision?: number }) => `ann:${a.id}${(a.revision ?? 1) > 1 ? `:${a.revision}` : ''}`

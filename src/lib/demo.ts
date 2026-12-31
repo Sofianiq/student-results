@@ -1,5 +1,6 @@
 // وضع تجريبي: بيانات وهمية بالكامل تُستخدم عندما لا تكون قاعدة البيانات مربوطة (للمعاينة والاختبار)
-import type { CourseworkSnapshot, PortalData, ResultRow, ResultSnapshot, StudentRecord } from './types'
+import { collegeNow } from './announce'
+import type { Announcement, CourseworkSnapshot, PortalData, ResultRow, ResultSnapshot, StudentRecord } from './types'
 
 export const DEMO_ACCOUNTS = [
   { login: '1234567', code: '12345678', hint: 'طالب ناجح' },
@@ -9,6 +10,7 @@ export const DEMO_ACCOUNTS = [
   { login: '5555555', code: '12345678', hint: 'نتيجة عام سابق' },
   { login: '6666666', code: '12345678', hint: 'ناجح بالتحميل' },
   { login: '8888888', code: '12345678', hint: 'راسب' },
+  { login: '9999999', code: '12345678', hint: 'أيام الامتحانات' },
 ]
 
 const ok = (name: string, units: number, label: string, note = 'ناجح'): ResultRow => ({ name, units, label, note, tone: 'ok' })
@@ -231,7 +233,62 @@ const base = (login: string, records: StudentRecord[]): PortalData => ({
   server_time: new Date().toISOString(),
 })
 
+/** تاريخ بعد n يوم بتوقيت الكلية */
+const inDays = (n: number) => new Date(Date.parse(`${collegeNow().d}T00:00:00Z`) + n * DAY).toISOString().slice(0, 10)
+/** أيام الامتحانات: جدول، وموعد، وإعلان مهم بقائمة ورابط */
+const examDays = (): Announcement[] => {
+  const base = { level: 'info' as const, pinned: false, created_by_name: null, department: null, revision: 1, revised_at: null, seen: false, schedule: null, link_url: null, link_label: null }
+  return [
+    {
+      ...base,
+      id: 'demo-exams',
+      kind: 'exams',
+      title: 'جدول امتحانات الفصل الأول',
+      body: 'تعليمات القاعة:\n• الحضور قبل الموعد بنصف ساعة\n• إحضار هوية الجامعة\n• يُمنع إدخال الهاتف إلى القاعة',
+      created_at: days(1),
+      schedule: [
+        { d: inDays(-2), t: '09:00', rows: [{ stage: 2, name: 'اللغة الإنجليزية 2' }, { stage: 1, name: 'اللغة العربية 1' }] },
+        { d: inDays(1), t: '09:00', rows: [{ stage: 2, name: 'الفيزياء الشعاعية', place: 'قاعة 3' }, { stage: 1, name: 'الفيزياء العامة', place: 'قاعة 1' }] },
+        { d: inDays(3), t: '09:00', rows: [{ stage: 2, name: 'التشريح الشعاعي للرأس والأطراف العليا' }, { stage: 1, name: 'تشريح الهيكل العظمي' }] },
+        { d: inDays(5), t: '11:00', rows: [{ stage: 2, name: 'علم الأمراض', was: { d: inDays(4), t: '09:00' } }, { stage: 3, name: 'التصوير المقطعي' }] },
+        { d: inDays(8), t: '09:00', rows: [{ stage: 2, name: 'أجهزة الأشعة التقليدية' }, { stage: 1, name: 'الكيمياء العامة' }, { stage: 3, name: 'الرنين المغناطيسي 1' }] },
+      ],
+    },
+    {
+      ...base,
+      id: 'demo-cards',
+      kind: 'general',
+      level: 'important',
+      title: 'استلام هويات الطلبة',
+      body: 'تُسلَّم الهويات الجديدة في شعبة التسجيل خلال أوقات الدوام الرسمي.\n\nالمستمسكات المطلوبة\n• الهوية القديمة\n• صورة شخصية حديثة عدد 2\n\nللاستفسار: 07700000000',
+      created_at: new Date(Date.parse(days(0)) - 13 * 36e5).toISOString(),
+      link_url: 'https://example.com/id-card',
+      link_label: 'استمارة طلب الهوية',
+    },
+    {
+      ...base,
+      id: 'demo-talk',
+      kind: 'event',
+      title: 'ندوة الوقاية من الإشعاع في المختبرات',
+      body: 'الحضور لجميع المراحل، وتُمنح شهادة مشاركة.',
+      created_at: days(2),
+      department: 'تقنيات الأشعة والسونار',
+      schedule: [{ d: inDays(6), t: '10:00', place: 'القاعة الكبرى' }],
+    },
+    { ...base, id: 'demo-forms', kind: 'general', title: 'استلام وثائق النجاح', body: 'يراجع الطلبة الناجحون شعبة التسجيل لاستلام وثائق النجاح.', created_at: days(6), created_by_name: null },
+  ]
+}
+
 export function demoData(login: string): PortalData {
+  if (login === '9999999')
+    return {
+      ...base(login, [
+        record('demo0009now', 'نور الهدى كريم سلمان الخفاجي', '2026-2027', 2, [{ term: 1, kind: 'coursework', published_at: days(40), data: cw1 }]),
+        record('demo0009prev', 'نور الهدى كريم سلمان الخفاجي', '2025-2026', 1, [{ term: 0, kind: 'results', published_at: days(120), data: stage1Annual('pass') }]),
+      ]),
+      notice: null,
+      announcements: examDays(),
+    }
   if (login === '4444444') {
     // طالب في المرحلة الرابعة: يتنقل بين مراحله الأربع ويرى نتيجة كل سنة
     const name = 'حسن فاضل عباس الجبوري'

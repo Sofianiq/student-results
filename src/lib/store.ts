@@ -1,13 +1,17 @@
 // حالة الجلسة: رمز الجلسة وآخر نسخة من البيانات تُحفظان في الجهاز ليفتح التطبيق فوراً ويعمل دون اتصال
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { api, type AppealResult } from './api'
+import { setClock } from './announce'
+import { annKey } from './format'
 import { seenOnFirstVisit } from './logic'
-import type { ApiResult, NewAppeal, PortalData } from './types'
+import type { Announcement, ApiResult, NewAppeal, PortalData } from './types'
 
 const TOKEN = 'portal.token'
 const CACHE = 'portal.data'
 const CACHE_AT = 'portal.data.at'
 const SEEN = 'portal.seen'
+/** إعلانات فُتحت ولم يصل خبرها إلى اللجنة بعد: {المعرّف: النسخة} */
+const OPENED = 'portal.opened'
 
 const read = (k: string) => {
   try {
@@ -50,27 +54,43 @@ export interface Session {
   /** تقديم طلب إعادة النظر؛ يُضاف الطلب فوراً إلى «طلباتي» */
   createAppeal: (a: NewAppeal) => Promise<AppealResult>
   markSeen: (keys: string[]) => void
+  /** فتح الطالب إعلاناً: مقروء هنا، ويُبلَّغ به الخادم (وإن كان بلا اتصال فعند عودته) */
+  readAnnouncement: (a: Announcement) => void
 }
 
 export function useSession(): Session {
   const [token, setToken] = useState<string | null>(() => read(TOKEN))
   const [data, setData] = useState<PortalData | null>(() => (read(TOKEN) ? readJson<PortalData>(CACHE) : null))
-  const [syncedAt, setSyncedAt] = useState<string | null>(() => read(CACHE_AT))
+  const [syncedAt, setSyncedAt] = useState<string | null>(() => {
+    const at = read(CACHE_AT)
+    if (data && at) setClock(data.server_time, at)
+    return at
+  })
   const [loading, setLoading] = useState(false)
   const [offline, setOffline] = useState<false | 'network' | 'server'>(false)
   const [notice, setNotice] = useState<string | null>(null)
   const [seen, setSeen] = useState<Set<string>>(() => new Set(readJson<string[]>(SEEN) ?? []))
   const busy = useRef(false)
+  const sent = useRef(new Map<string, number>())
   const lastSync = useRef(0)
 
   const store = useCallback((t: string | null, d: PortalData | null) => {
     const at = d ? new Date().toISOString() : null
+    if (d && at) setClock(d.server_time, at)
     setToken(t)
     setData(d)
     setSyncedAt(at)
     write(TOKEN, t)
     write(CACHE, d ? JSON.stringify(d) : null)
     write(CACHE_AT, at)
+  }, [])
+
+  // قاعدة بيانات أقدم لا تعرف هذه الدالة: يبقى الاطلاع محفوظاً على الجهاز وحده
+  const report = useCallback(async () => {
+    const [t, opened] = [read(TOKEN), readJson<Record<string, number>>(OPENED)]
+    if (!t || !opened || !Object.keys(opened).length || !(await api.announcementsSeen(t, opened))) return
+    const left = Object.entries(readJson<Record<string, number>>(OPENED) ?? {}).filter(([id, rev]) => (opened[id] ?? 0) < rev)
+    write(OPENED, left.length ? JSON.stringify(Object.fromEntries(left)) : null)
   }, [])
 
   const refresh = useCallback(async () => {
@@ -84,6 +104,7 @@ export function useSession(): Session {
         lastSync.current = Date.now()
         store(t, r.data)
         setOffline(false)
+        void report()
       } else if (r.code === 'network' || r.code === 'server') {
         setOffline(r.code)
       } else {
@@ -95,7 +116,7 @@ export function useSession(): Session {
       busy.current = false
       setLoading(false)
     }
-  }, [store])
+  }, [store, report])
 
   // تحديث عند الفتح، وعند العودة للتطبيق، وعند عودة الاتصال
   useEffect(() => {
@@ -133,6 +154,7 @@ export function useSession(): Session {
     const t = read(TOKEN)
     store(null, null)
     write(SEEN, null)
+    write(OPENED, null)
     setSeen(new Set())
     if (t) await api.logout(t)
   }, [store])
@@ -179,5 +201,19 @@ export function useSession(): Session {
     })
   }, [])
 
-  return { token, data, syncedAt, loading, offline, notice, seen, signIn, signOut, refresh, changeCode, createAppeal, markSeen }
+  const readAnnouncement = useCallback(
+    (a: Announcement) => {
+      markSeen([annKey(a)])
+      // seen غير موجود: قاعدة بيانات لا تحفظ الاطلاع
+      if (a.seen !== false) return
+      const [opened, rev] = [readJson<Record<string, number>>(OPENED) ?? {}, a.revision ?? 1]
+      if ((sent.current.get(a.id) ?? 0) >= rev) return
+      sent.current.set(a.id, rev)
+      write(OPENED, JSON.stringify({ ...opened, [a.id]: rev }))
+      void report()
+    },
+    [markSeen, report],
+  )
+
+  return { token, data, syncedAt, loading, offline, notice, seen, signIn, signOut, refresh, changeCode, createAppeal, markSeen, readAnnouncement }
 }

@@ -10,7 +10,7 @@ const OUT = process.env.SHOTS_DIR || path.join(__dirname, '..', 'test-results')
 fs.mkdirSync(OUT, { recursive: true })
 const NAV = 'nav[aria-label="التنقل"]'
 
-const { DB, coursework, keys, record, serve } = require('./fixtures.cjs')
+const { DB, coursework, day, keys, record, serve } = require('./fixtures.cjs')
 
 async function phone(browser, name) {
   const ctx = await browser.newContext({ viewport: { width: 360, height: 800 }, isMobile: true, hasTouch: true, locale: 'ar', colorScheme: 'light', reducedMotion: 'reduce', serviceWorkers: 'block' })
@@ -27,6 +27,10 @@ async function phone(browser, name) {
   const has = async (sel, ...parts) => {
     const s = await text(sel)
     for (const x of parts) ok(s.includes(x), `«${x}» يظهر في ${sel}. النص: ${s.slice(0, 300)}`)
+  }
+  const hasNot = async (sel, re, why) => {
+    const s = await text(sel)
+    ok(!re.test(s), `${why}: وُجد «${s.match(re)?.[0]}» في ${sel}`)
   }
   const tab = async (l) => {
     await page.click(`${NAV} button:has-text("${l}")`)
@@ -52,7 +56,7 @@ async function phone(browser, name) {
     ok(f.length > 100_000, 'الملف ليس فارغاً')
     return (f.toString('latin1').match(/\/Type\s*\/Page[^s]/g) || []).length
   }
-  return { ctx, page, net, ok, has, text, tab, enter, pdf, errors, name, shot: (n) => page.screenshot({ path: path.join(OUT, `${n}.png`) }) }
+  return { ctx, page, net, ok, has, hasNot, text, tab, enter, pdf, errors, name, shot: (n) => page.screenshot({ path: path.join(OUT, `${n}.png`) }) }
 }
 
 const cases = {
@@ -285,6 +289,75 @@ const cases = {
     await tab('النتائج')
     await has('.bar', '2026 – 2027')
     await has('[data-empty]', 'محجوبة مؤقتاً')
+  },
+  async 'الإعلانات: يُبلَّغ الخادم بما فُتح وحده، وما فُتح بلا اتصال يصله عند عودته'({ page, enter, has, net, ok, tab }) {
+    const seen = () => net.seen.reduce((a, x) => ({ ...a, ...x }), {})
+    const until = async (id) => {
+      for (let i = 0; i < 40 && !(id in seen()); i++) await page.waitForTimeout(50)
+      ok(id in seen(), `وصل ${id}: ${JSON.stringify(net.seen)}`)
+    }
+    await enter(DB.exams, ['x'])
+    // عُرض امتحانه في الرئيسية: اطّلع على الجدول. والإعلان الذي لم يُفتح لا يُحسب
+    await has('[data-news=exam]', 'امتحان الغد', 'جدول جديد', 'باطنية')
+    await until('ex')
+    ok(!('old' in seen()), 'لم يُفتح بعد')
+    net.down = true
+    await page.click('[data-row=ann-old] button')
+    await page.waitForSelector('[data-ann=old]')
+    await page.waitForTimeout(150)
+    ok(!('old' in seen()) && (await page.evaluate(() => localStorage['portal.opened'])) === '{"old":1}', 'بلا اتصال: محفوظ على الجهاز')
+    net.down = false
+    await page.evaluate(() => window.dispatchEvent(new Event('online')))
+    await until('old')
+    await page.waitForFunction(() => !localStorage['portal.opened'])
+    // فتحه مرة أخرى لا يعيد الإبلاغ
+    const calls = net.seen.length
+    await tab('الرئيسية')
+    await page.click('[data-row=ann-old] button')
+    await page.waitForTimeout(150)
+    ok(net.seen.length === calls, `مرة واحدة لكل إعلان (${calls} ثم ${net.seen.length})`)
+  },
+  async 'إعلان قرأه الطالب على جهاز آخر ليس جديداً، والمعدّل يعود جديداً، والمؤجل أول ما يُقرأ'({ page, enter, has, hasNot, net, ok }) {
+    const now = structuredClone(DB.exams)
+    now.announcements.forEach((a) => (a.seen = true))
+    await enter(DB.exams, ['x'])
+    const show = async (d) => {
+      net.reply = (r) => r.fulfill({ json: { ok: true, data: d } })
+      await page.goto('about:blank')
+      await page.evaluate(() => {}).catch(() => {})
+      await page.goto(BASE)
+      await page.waitForSelector('[data-news]')
+      await page.waitForTimeout(120)
+    }
+    await show(now)
+    await hasNot('[data-news]', /جدول جديد/, 'مقروء')
+    await hasNot('[data-block=announcements]', /جديد/, 'مقروء على جهاز آخر')
+    const ex = now.announcements[0]
+    await show({ ...now, announcements: [{ ...ex, seen: false, revision: 2, schedule: [{ ...ex.schedule[0], d: day(2), rows: [{ stage: 3, name: 'باطنية', was: { d: day(1), t: '09:00' } }] }, ex.schedule[1]] }] })
+    await has('[data-news=exam]', 'جدول معدّل', 'باطنية', 'بعد غد', 'تغيّر الموعد: كان')
+    await show({ ...now, announcements: [{ ...ex, seen: false, revision: 3, schedule: [{ ...ex.schedule[0], off: true }, ex.schedule[1]] }] })
+    await has('[data-news=exam]', 'أُجّل إلى إشعار آخر', 'باطنية', 'يُعلن الموعد الجديد هنا')
+    await has('[data-block=exams]', 'جراحة')
+    await page.reload()
+    await page.waitForSelector('[data-news]')
+    await has('[data-news=exam]', 'الامتحان القادم', 'جراحة')
+    await has('[data-block=exams]', 'باطنية', 'أُجّل إلى إشعار آخر')
+    ok((await page.locator('[data-gold]').count()) === 0, 'تنطفئ بعد الاطلاع')
+  },
+  async 'قاعدة بيانات أقدم: الإعلانات تعمل كما كانت، بلا طلب لا تعرفه'({ page, enter, has, net, ok }) {
+    net.old = true
+    const old = { ...DB.exams, announcements: [{ id: 'o1', title: 'إعلان قديم', body: 'نص الإعلان', level: 'info', pinned: false, created_at: new Date().toISOString(), created_by_name: null, department: null }] }
+    net.reply = (r) => r.fulfill({ json: { ok: true, data: old } })
+    await enter(DB.exams, ['x'])
+    await page.reload()
+    await has('[data-news=announcement]', 'إعلان جديد', 'إعلان قديم')
+    await page.click('[data-news] .btn')
+    await page.waitForSelector('[data-ann=o1]')
+    await has('main', 'نص الإعلان')
+    await page.waitForTimeout(150)
+    ok(!net.seen.some((x) => 'o1' in x), 'لا يُبلَّغ بها')
+    await page.click('[aria-label="رجوع"]')
+    await page.waitForSelector('[data-news=none]')
   },
 }
 

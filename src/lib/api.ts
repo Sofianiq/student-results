@@ -1,4 +1,4 @@
-// الاتصال بقاعدة بيانات نظام اللجنة: خمس دوال فقط، دون أي مكتبة (طلبات مباشرة خفيفة)
+// الاتصال بقاعدة بيانات نظام اللجنة: ست دوال فقط، دون أي مكتبة (طلبات مباشرة خفيفة)
 import { DEMO_ACCOUNTS, demoData } from './demo'
 import { latinDigits } from './format'
 import { APPEAL_MIN_REASON, appealSubjects, openAppealFor } from './logic'
@@ -123,6 +123,12 @@ export const api = {
     const appeal: Appeal = { id: `demo-${Date.now().toString(36)}`, student_id: rec.student_id, term: a.term, kind: a.kind, subject_name: subject, reason, status: 'pending', response: null, created_at: new Date().toISOString(), handled_at: null }
     localStorage.setItem(DEMO_APPEALS, JSON.stringify({ ...demoAppeals(), [l]: [appeal, ...mine] }))
     return { ok: true, appeal }
+  },
+
+  /** الطالب فتح إعلانات: {معرّف الإعلان: رقم النسخة}، ليُعرف كم طالباً اطّلع عليه */
+  async announcementsSeen(token: string, seen: Record<string, number>): Promise<boolean> {
+    if (isDemo) return true
+    return (await rpc<ApiResult>('portal_announcements_seen', { p_token: token, p_seen: seen })).ok
   },
 
   async logout(token: string): Promise<void> {

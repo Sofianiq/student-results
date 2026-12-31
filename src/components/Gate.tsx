@@ -28,10 +28,10 @@ function Edge({ lit }: { lit: boolean }) {
  * ما يقوله القوس: أهم ما في الشاشة. رأس القوس ضيق، ففيه سطر صغير دائماً (eyebrow إلزامي)،
  * ثم الجملة حيث يتسع، ثم تفصيلها. وتُزاح المسافة مع تكبير الخط فلا تُقص (‎.arch في components.css).
  */
-export function Arch({ eyebrow, headline, meta, heading, children, ...rest }: Omit<HTMLAttributes<HTMLDivElement>, 'title'> & { eyebrow: ReactNode; headline: ReactNode; meta?: ReactNode; /** عنوان الصفحة، حين لا يكون في الشريط */ heading?: boolean; [data: `data-${string}`]: unknown }) {
+export function Arch({ eyebrow, headline, meta, heading, children, className, ...rest }: Omit<HTMLAttributes<HTMLDivElement>, 'title'> & { eyebrow: ReactNode; headline: ReactNode; meta?: ReactNode; /** عنوان الصفحة، حين لا يكون في الشريط */ heading?: boolean; [data: `data-${string}`]: unknown }) {
   const H = heading ? 'h1' : 'p'
   return (
-    <div {...rest} className="arch">
+    <div {...rest} className={className ? `arch ${className}` : 'arch'}>
       <p className="eyebrow">{eyebrow}</p>
       <H className="headline">{headline}</H>
       {meta && <p className="meta">{meta}</p>}

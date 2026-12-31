@@ -1,12 +1,14 @@
 import { Bell, Copy, Eye, KeyRound, LogIn, LogOut, RefreshCw } from 'lucide-react'
 import { StrictMode, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import { createRoot } from 'react-dom/client'
+import { AnnouncementRow, Body, ExamItem, Facts } from '../../src/components/Announce'
 import { CodeField, DigitsField, Labeled } from '../../src/components/Fields'
 import { TabBar, type Tab } from '../../src/components/Frame'
 import { Arch, Gate } from '../../src/components/Gate'
 import { Sheet } from '../../src/components/Sheet'
 import { Block, Button, Count, Forward, IconButton, Notice, Row, Secret, Segmented, Spinner, Tag } from '../../src/components/ui'
 import { NOUN, counted } from '../../src/lib/format'
+import type { Announcement } from '../../src/lib/types'
 import './system.css'
 
 // صفحة داخلية: المكوّنات الحقيقية بكل حالاتها في الوضعين معاً. لا تُنشر مع التطبيق (npm run design).
@@ -209,6 +211,11 @@ function SheetDemo() {
   )
 }
 
+// تاريخ ثابت: لا تتغير الصفحة من يوم إلى يوم
+const TODAY = { d: '2027-01-01', t: '10:00' }
+const ann = (id: string, o: Partial<Announcement> = {}): Announcement => ({ id, title: 'إعلان عام', body: '', level: 'info', pinned: false, created_at: '2027-01-01T06:00:00Z', created_by_name: null, department: null, ...o })
+const exam = (o: object) => ({ d: '2027-01-02', t: '09:00', name: 'الفيزياء الشعاعية', place: 'قاعة 3', was: null, off: false, ann: ann('x'), ...o })
+
 function System() {
   return (
     <main className="sys">
@@ -322,6 +329,30 @@ function System() {
           </ul>
         </Block>
         <div className="sys-pad" />
+      </Both>
+
+      <Both title="الامتحانات والمواعيد" note="ورقة التقويم ليست زراً. ما مضى أو أُجّل بلا لون، وما تغيّر يُذكر معه موعده السابق.">
+        <Block title="المرحلة الثانية" end={<span className="text-muted">المتبقي 2</span>}>
+          <ul className="rows">
+            <ExamItem now={TODAY} e={exam({})} />
+            <ExamItem now={TODAY} e={exam({ d: '2027-01-05', t: '11:00', name: 'علم الأمراض', place: null, was: { d: '2027-01-04', t: '09:00' } })} />
+            <ExamItem now={TODAY} e={exam({ d: '2027-01-06', name: 'أجهزة الأشعة', off: true })} />
+            <ExamItem now={TODAY} e={exam({ d: '2026-12-29', name: 'اللغة الإنجليزية 2' })} />
+          </ul>
+        </Block>
+        <Block title="الإعلانات">
+          <ul className="rows">
+            <AnnouncementRow a={ann('u', { level: 'urgent', title: 'تأجيل امتحان السبت' })} tag="new" onOpen={() => {}} />
+            <AnnouncementRow a={ann('m', { level: 'important', title: 'استلام هويات الطلبة' })} tag="edited" onOpen={() => {}} />
+            <AnnouncementRow a={ann('i', { department: 'تقنيات التخدير' })} tag={null} onOpen={() => {}} />
+            <AnnouncementRow a={ann('e', { kind: 'event', title: 'ندوة', schedule: [{ d: '2027-01-10', t: '10:00', place: 'القاعة الكبرى' }] })} tag={null} onOpen={() => {}} />
+          </ul>
+        </Block>
+        <div className="sys-pad">
+          <Facts facts={[['السبت', '2 كانون الثاني'], ['الساعة', '9:00 صباحاً'], ['المكان', 'قاعة 3']]} />
+          <Facts facts={[['الموعد', 'بعد 6 أيام'], ['الأربعاء', '6 كانون الثاني'], ['الساعة', '10:00 صباحاً'], ['المكان', 'القاعة الكبرى']]} />
+          <Body text={'المستمسكات المطلوبة\n• هوية الطالب\n• صورة شخصية\n\nللاستفسار: 07700000000 أو https://example.com'} />
+        </div>
       </Both>
 
       <Both title="الوسم والعدد والقناع">
