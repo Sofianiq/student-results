@@ -139,6 +139,8 @@ export interface PortalData {
   appeals_note?: string | null
   /** طلبات الطالب (الأحدث أولاً) */
   appeals?: Appeal[]
+  /** مفتاح إشعارات الهاتف. فارغ: لم تُفتح لهذا الطالب */
+  push_key?: string | null
   server_time: string
 }
 

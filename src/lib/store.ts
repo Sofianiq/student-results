@@ -4,6 +4,7 @@ import { api, type AppealResult } from './api'
 import { setClock } from './announce'
 import { annKey } from './format'
 import { seenOnFirstVisit } from './logic'
+import { dropPush } from './push'
 import type { Announcement, ApiResult, NewAppeal, PortalData } from './types'
 
 const TOKEN = 'portal.token'
@@ -110,6 +111,7 @@ export function useSession(): Session {
       } else {
         // انتهت الجلسة أو أُغلقت البوابة: يعود الطالب لصفحة الدخول مع توضيح
         store(null, null)
+        void dropPush()
         setNotice(r.error)
       }
     } finally {
@@ -123,9 +125,13 @@ export function useSession(): Session {
     void refresh()
     const onVisible = () => document.visibilityState === 'visible' && Date.now() - lastSync.current > 30_000 && void refresh()
     const onOnline = () => void refresh()
+    // وصل إشعار والتطبيق مفتوح: الجديد يظهر فوراً
+    const onPush = (e: MessageEvent) => (e.data as { type?: string } | null)?.type === 'push' && void refresh()
+    navigator.serviceWorker?.addEventListener('message', onPush)
     document.addEventListener('visibilitychange', onVisible)
     window.addEventListener('online', onOnline)
     return () => {
+      navigator.serviceWorker?.removeEventListener('message', onPush)
       document.removeEventListener('visibilitychange', onVisible)
       window.removeEventListener('online', onOnline)
     }
@@ -156,6 +162,7 @@ export function useSession(): Session {
     write(SEEN, null)
     write(OPENED, null)
     setSeen(new Set())
+    void dropPush()
     if (t) await api.logout(t)
   }, [store])
 

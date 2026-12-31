@@ -41,6 +41,7 @@ export default defineConfig({
         clientsClaim: true,
         cleanupOutdatedCaches: true,
         globPatterns: ['**/*.{js,css,html,png,svg,woff2}'],
+        importScripts: ['push.js'],
         navigateFallback: 'index.html',
         // بيانات الطالب لا تُخزَّن في ذاكرة المتصفح الشبكية؛ التطبيق يحتفظ بآخر نسخة بنفسه
         navigateFallbackDenylist: [/^\/rest\//],

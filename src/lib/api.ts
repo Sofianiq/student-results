@@ -1,4 +1,4 @@
-// الاتصال بقاعدة بيانات نظام اللجنة: ست دوال فقط، دون أي مكتبة (طلبات مباشرة خفيفة)
+// الاتصال بقاعدة بيانات نظام اللجنة: دوال البوابة وحدها، دون أي مكتبة (طلبات مباشرة خفيفة)
 import { DEMO_ACCOUNTS, demoData } from './demo'
 import { latinDigits } from './format'
 import { APPEAL_MIN_REASON, appealSubjects, openAppealFor } from './logic'
@@ -129,6 +129,14 @@ export const api = {
   async announcementsSeen(token: string, seen: Record<string, number>): Promise<boolean> {
     if (isDemo) return true
     return (await rpc<ApiResult>('portal_announcements_seen', { p_token: token, p_seen: seen })).ok
+  },
+
+  /** اشتراك هذا الهاتف في إشعارات الإعلانات */
+  async pushSave(token: string, sub: { endpoint: string; p256dh: string; auth: string }): Promise<ApiResult> {
+    return isDemo ? { ok: true } : rpc<ApiResult>('portal_push_save', { p_token: token, p_sub: sub })
+  },
+  async pushRemove(token: string): Promise<void> {
+    if (!isDemo) await rpc('portal_push_remove', { p_token: token })
   },
 
   async logout(token: string): Promise<void> {

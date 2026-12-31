@@ -144,6 +144,8 @@ const covered = () => {
   const run = async ({ theme, w, h, zoom }) => {
     const ctx = await browser.newContext({ viewport: { width: w, height: h }, isMobile: true, hasTouch: true, locale: 'ar', colorScheme: theme, reducedMotion: 'reduce', serviceWorkers: 'block' })
     await ctx.addInitScript(() => Object.defineProperty(navigator, 'share', { value: async () => {}, configurable: true }))
+    // المتصفح المختصر يمنع الإشعارات دائماً: الإذن هنا كهاتف لم يُسأل بعد، أو كما يطلبه الفحص
+    await ctx.addInitScript(() => Object.defineProperty(Notification, 'permission', { get: () => localStorage.getItem('test.permission') || 'default', configurable: true }))
     const page = await ctx.newPage()
     // حجم الخط الافتراضي في المتصفح: تتبعه وحدة rem كما تتبع إعداد الهاتف
     if (zoom !== 1) await (await ctx.newCDPSession(page)).send('Page.setFontSizes', { fontSizes: { standard: Math.round(16 * zoom), fixed: Math.round(13 * zoom) } })
@@ -267,6 +269,17 @@ const covered = () => {
         await check(`${hash} ${id}`)
         await end(`${hash} ${id}`)
       }
+    }
+    // إشعارات الهاتف: مفعّلة، وممنوعة من إعدادات الهاتف
+    for (const [permission, saved] of [['granted', '1'], ['denied', '1']]) {
+      await page.goto('about:blank')
+      await page.goto(`${BASE}#/login?u=5555555&c=12345678`)
+      await page.waitForSelector(NAV)
+      await page.evaluate(([p, s]) => (localStorage.setItem('test.permission', p), localStorage.setItem('portal.push', s)), [permission, saved])
+      await page.reload()
+      await page.waitForSelector(NAV)
+      await tab('حسابي')
+      await sheet(`الإشعارات ${permission}`, `li[data-push=${permission === 'granted' ? 'on' : 'blocked'}] button`)
     }
     await ctx.close()
   }

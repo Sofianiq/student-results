@@ -6,11 +6,13 @@ import { Frame } from '../components/Frame'
 import { Arch } from '../components/Gate'
 import { Guide } from '../components/Guide'
 import { InstallRow } from '../components/Install'
+import { PushRow } from '../components/Push'
 import { Sheet } from '../components/Sheet'
 import { Block, Button, Row, Segmented } from '../components/ui'
 import { isDemo } from '../lib/api'
 import { useShared } from '../lib/context'
 import type { ThemeChoice } from '../lib/device'
+import type { Push } from '../lib/push'
 import { SHIFT_LABEL, stageLabel } from '../lib/format'
 import type { ApiResult, PortalData } from '../lib/types'
 
@@ -21,6 +23,7 @@ const THEMES: { value: ThemeChoice; label: string }[] = [
 ]
 
 export function Account({
+  push,
   data,
   theme,
   onTheme,
@@ -29,6 +32,7 @@ export function Account({
   seen,
   markSeen,
 }: {
+  push: Push
   data: PortalData
   theme: ThemeChoice
   onTheme: (t: ThemeChoice) => void
@@ -72,6 +76,7 @@ export function Account({
           <ul className="rows">
             <Row icon={<KeyRound className={icon} aria-hidden />} title="تغيير الرمز السري" sub={data.account.code_changed ? 'رمز خاص، غير المطبوع في البطاقة' : 'الرمز الحالي هو المطبوع في البطاقة'} onClick={() => setOpen('code')} />
             <Row icon={<BookOpen className={icon} aria-hidden />} title="دليل الطالب" sub="حالات النتيجة، والتقديرات، والتحقق" onClick={() => setOpen('guide')} />
+            <PushRow push={push} />
             <InstallRow />
           </ul>
         </Block>

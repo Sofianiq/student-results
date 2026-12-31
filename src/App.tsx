@@ -1,11 +1,12 @@
 import { RefreshCw } from 'lucide-react'
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
-import { PullToRefresh, TABS, TabBar, type Tab } from './components/Frame'
+import { Frame, PullToRefresh, TABS, TabBar, type Tab } from './components/Frame'
 import { Arch, Gate } from './components/Gate'
 import { Button, Spinner } from './components/ui'
 import { SharedContext, type Shared } from './lib/context'
 import { useHidden, useTheme } from './lib/device'
 import { latestPublished, latestResult, parseLoginHash } from './lib/logic'
+import { usePush } from './lib/push'
 import { useSession } from './lib/store'
 import type { Announcement, Scope, Term } from './lib/types'
 import { freshOf, latestCoursework } from './lib/view'
@@ -28,6 +29,7 @@ const NO_RECORDS: never[] = []
 
 export default function App() {
   const s = useSession()
+  const push = usePush(s.token, s.data?.push_key)
   const theme = useTheme()
   const hide = useHidden()
   const hash = useSyncExternalStore(subscribeHash, () => window.location.hash)
@@ -49,6 +51,15 @@ export default function App() {
     window.location.hash = path
     window.scrollTo({ top: 0 })
   }, [])
+  // لمس الإشعار والتطبيق مفتوح
+  useEffect(() => {
+    const onOpen = (e: MessageEvent) => {
+      const m = e.data as { type?: string; hash?: string } | null
+      if (m?.type === 'open') openPage(m.hash || '#/home')
+    }
+    navigator.serviceWorker?.addEventListener('message', onOpen)
+    return () => navigator.serviceWorker?.removeEventListener('message', onOpen)
+  }, [openPage])
   const back = useCallback(() => (inside.current ? history.back() : go('home')), [go])
   const openAnnouncement = useCallback((a: Pick<Announcement, 'id' | 'kind'>) => openPage(a.kind === 'exams' ? '#/exams' : `#/news/${a.id}`), [openPage])
 
@@ -178,18 +189,23 @@ export default function App() {
           <Exams data={data} onRead={s.readAnnouncement} onBack={back} />
         ) : opened ? (
           <AnnouncementView key={opened.id} a={opened} seen={s.seen} onRead={s.readAnnouncement} onBack={back} />
+        ) : page?.[2] && s.loading ? (
+          // فُتح من إشعار، والإعلان في الطريق
+          <Frame bar={<h1>الإعلانات</h1>}>
+            <Arch role="status" eyebrow={<Spinner className="mx-auto size-8" />} headline="جارٍ تحميل الإعلان" />
+          </Frame>
         ) : page?.[2] ? (
           <MissingAnnouncement onBack={back} onAll={() => openPage('#/news')} />
         ) : page ? (
           <Announcements data={data} seen={s.seen} onOpen={openAnnouncement} onBack={back} />
         ) : tab === 'home' ? (
-          <Home data={data} seen={s.seen} markSeen={s.markSeen} onRead={s.readAnnouncement} go={go} openPage={openPage} openAnnouncement={openAnnouncement} openResult={openResult} openCoursework={openCoursework} />
+          <Home push={push} data={data} seen={s.seen} markSeen={s.markSeen} onRead={s.readAnnouncement} go={go} openPage={openPage} openAnnouncement={openAnnouncement} openResult={openResult} openCoursework={openCoursework} />
         ) : tab === 'coursework' ? (
           <Coursework data={data} index={at(reading.id)} term={reading.term} onPick={openCoursework} markSeen={s.markSeen} onAppeal={s.createAppeal} />
         ) : tab === 'results' ? (
           <Results data={data} index={at(shown.id)} scope={shown.scope} onPick={openResult} seen={s.seen} markSeen={s.markSeen} onAppeal={s.createAppeal} />
         ) : (
-          <Account data={data} theme={theme.theme} onTheme={theme.choose} onChangeCode={s.changeCode} onSignOut={() => void s.signOut()} seen={s.seen} markSeen={s.markSeen} />
+          <Account push={push} data={data} theme={theme.theme} onTheme={theme.choose} onChangeCode={s.changeCode} onSignOut={() => void s.signOut()} seen={s.seen} markSeen={s.markSeen} />
         )}
       </div>
       {records.length > 0 && (
